@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
-import { Brain, Search, FileText, Timeline, AlertTriangle, Database, Download, Settings, Home } from 'lucide-react';
+import { Brain, Search, FileText, Timeline as TimelineIcon, AlertTriangle, Database, Download, Settings, Home } from 'lucide-react';
 import Dashboard from './pages/Dashboard';
 import AskKnowledge from './pages/AskKnowledge';
 import Decisions from './pages/Decisions';

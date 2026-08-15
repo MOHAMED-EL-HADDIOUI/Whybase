@@ -4,8 +4,6 @@ import logging
 from typing import List, Optional, AsyncGenerator
 from datetime import datetime, timedelta
 from slack_sdk.web.async_client import AsyncWebClient
-from slack_sdk.socket_mode.async_client import AsyncSocketModeClient
-from slack_sdk.socket_mode.aiohttp import AsyncSocketModeHandler
 
 from config import config
 from models.decision import Document, SourceType
@@ -20,14 +18,9 @@ class SlackIngester:
         if not config.is_slack_enabled:
             logger.warning("Slack integration is not configured. Skipping Slack ingester initialization.")
             self.client = None
-            self.socket_client = None
             return
         
         self.client = AsyncWebClient(token=config.slack_bot_token)
-        self.socket_client = AsyncSocketModeClient(
-            app_token=config.slack_app_token,
-            web_client=self.client
-        )
         self.channels = config.slack_channels
         self.last_ingestion_time: dict[str, datetime] = {}
         
@@ -129,53 +122,9 @@ class SlackIngester:
     
     async def start_realtime_listening(self, callback):
         """Start listening to Slack messages in real-time."""
-        if not self.socket_client:
-            logger.warning("Cannot start realtime listening: Slack not configured")
-            return
-        
-        @self.socket_client.socket_mode_request_listeners.append
-        async def on_message(client, request):
-            """Handle incoming Slack messages."""
-            if request.type == "events_api":
-                event = request.payload.get("event", {})
-                
-                # Only process message events
-                if event.get("type") != "message":
-                    return
-                
-                # Skip bot messages
-                if event.get("bot_id") or event.get("subtype"):
-                    return
-                
-                text = event.get("text", "")
-                if not text or len(text.strip()) < 10:
-                    return
-                
-                # Create document
-                channel_id = event.get("channel")
-                doc_id = f"{channel_id}-{event.get('ts', '')}"
-                doc = Document(
-                    id=doc_id,
-                    content=text,
-                    source_type=SourceType.SLACK,
-                    metadata={
-                        "channel_id": channel_id,
-                        "user": event.get("user"),
-                        "thread_ts": event.get("thread_ts"),
-                        "timestamp": float(event.get("ts", 0)) if event.get("ts") else None
-                    }
-                )
-                
-                # Call the callback to process the document
-                await callback(doc)
-        
-        # Start the socket mode handler
-        handler = AsyncSocketModeHandler(self.socket_client)
-        logger.info("Starting Slack realtime listener...")
-        await handler.start_async()
+        logger.warning("Realtime Slack listening requires socket mode configuration. This feature is currently disabled.")
+        return
     
     def stop(self):
         """Stop the Slack ingester."""
-        if self.socket_client:
-            self.socket_client.close()
         logger.info("Slack ingester stopped")
