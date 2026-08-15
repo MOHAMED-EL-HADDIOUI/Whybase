@@ -18,6 +18,9 @@ class QueryEngine:
     
     def __init__(self):
         # Initialize LLM only if valid API key is provided
+        self.llm_available = False
+        self.chain = None
+        
         if config.openai_api_key and config.openai_api_key != "your_openai_api_key_here":
             try:
                 self.llm = ChatOpenAI(
@@ -61,7 +64,6 @@ Please provide a comprehensive answer based on the available decisions.""")
                 logger.warning(f"LLM setup failed: {e}. Using basic search results only.")
                 self.llm_available = False
         else:
-            self.llm_available = False
             logger.info("LLM query synthesis disabled (no API key). Using basic search.")
     
     async def query(self, question: str, n_results: int = 10) -> Dict[str, Any]:
@@ -106,13 +108,21 @@ DECISION {i}:
             
             context = "\n".join(context_parts)
             
-            # Generate answer using LLM
-            response = await self.chain.ainvoke({
-                "question": question,
-                "context": context
-            })
-            
-            answer = response.content if hasattr(response, 'content') else str(response)
+            # Generate answer using LLM if available
+            if self.llm_available and self.chain:
+                try:
+                    response = await self.chain.ainvoke({
+                        "question": question,
+                        "context": context
+                    })
+                    
+                    answer = response.content if hasattr(response, 'content') else str(response)
+                except Exception as e:
+                    logger.warning(f"LLM query failed: {e}. Falling back to search results.")
+                    answer = self._format_search_results_as_answer(search_results)
+            else:
+                # Fallback: format search results as answer
+                answer = self._format_search_results_as_answer(search_results)
             
             # Calculate average similarity as confidence proxy
             avg_similarity = sum(r.get("similarity", 0.0) for r in search_results) / len(search_results)
@@ -131,6 +141,31 @@ DECISION {i}:
                 "sources": [],
                 "error": str(e)
             }
+    
+    def _format_search_results_as_answer(self, search_results: List[Dict[str, Any]]) -> str:
+        """Format search results as a readable answer when LLM is not available."""
+        if not search_results:
+            return "No relevant decisions found in the knowledge base."
+        
+        parts = [f"Found {len(search_results)} relevant decision(s):\n"]
+        
+        for i, result in enumerate(search_results[:5], 1):
+            metadata = result.get("metadata", {})
+            title = metadata.get('title', 'Untitled')
+            description = metadata.get('description', 'N/A')
+            rationale = metadata.get('rationale', 'N/A')
+            similarity = result.get("similarity", 0.0)
+            
+            parts.append(f"{i}. **{title}** (relevance: {similarity:.0%})")
+            parts.append(f"   Description: {description}")
+            if rationale and rationale != 'N/A':
+                parts.append(f"   Rationale: {rationale}")
+            parts.append("")
+        
+        if len(search_results) > 5:
+            parts.append(f"... and {len(search_results) - 5} more decisions.")
+        
+        return "\n".join(parts)
     
     def search(self, query: str, n_results: int = 10) -> List[Dict[str, Any]]:
         """Simple semantic search without LLM synthesis."""

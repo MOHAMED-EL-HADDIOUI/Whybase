@@ -1,57 +1,51 @@
-```
+```gitignore
 # Python
 __pycache__/
-*.py[cod]
-*$py.class
-*.so
+*.pyc
+*.pyo
+*.pyd
 .Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
-
-# Environment
+env/
+venv/
+.venv/
+.ENV
+.ENV.local
 .env
 .env.local
 .env.*
-
-# Database
-chroma_db/
-
-# Logs
-*.log
-
-# Coverage
+.venv/
+venv/
+ENV/
+.env.bak
+.env.local.bak
+.python-version
+pip-log.txt
+pip-delete-this-directory.txt
+.tox/
 .coverage
-htmlcov/
 .coverage.*
 .cache
-
-# Testing
-.pytest_cache/
-.hypothesis/
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-*.tmp
-
-# OS
+nosetests.xml
+coverage.xml
+*.cover
+*.log
+.git/modules/
 .DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
 Thumbs.db
+.travis.yml
+.codeship.yml
+.circleci/config.yml
+.semaphore/semaphore.yml
+.shuttle.rs
+appveyor.yml
+wercker.yml
+lighthouseci/
 ```node_modules/
 .next/
-node_modules/
+dist/
+build/

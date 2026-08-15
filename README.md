@@ -2,110 +2,213 @@
 
 An AI agent that continuously listens to meetings/Slack/docs, builds a structured, queryable "why did we do X" knowledge base, and proactively flags when a new decision contradicts an old one.
 
-## Architecture
+## The Problem
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    Institutional Knowledge Agent                 │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                  │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐          │
-│  │   Slack      │  │   Google     │  │   Zoom/      │          │
-│  │   Ingestion  │  │   Docs       │  │   Meet       │          │
-│  │   Module     │  │   Ingestion  │  │   Transcripts│          │
-│  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘          │
-│         │                 │                 │                   │
-│         └─────────────────┴─────────────────┘                   │
-│                           │                                     │
-│                  ┌────────▼────────┐                            │
-│                  │  Document       │                            │
-│                  │  Processor      │                            │
-│                  └────────┬────────┘                            │
-│                           │                                     │
-│                  ┌────────▼────────┐                            │
-│                  │  Decision       │                            │
-│                  │  Extractor      │                            │
-│                  │  (LLM-powered)  │                            │
-│                  └────────┬────────┘                            │
-│                           │                                     │
-│         ┌─────────────────┴─────────────────┐                  │
-│         │                                   │                   │
-│  ┌──────▼───────┐                  ┌───────▼───────┐           │
-│  │  ChromaDB    │                  │  Decision     │           │
-│  │  Vector DB   │                  │  Graph        │           │
-│  │  (Semantic)  │                  │  (Relations)  │           │
-│  └──────┬───────┘                  └───────┬───────┘           │
-│         │                                   │                   │
-│         └─────────────────┬─────────────────┘                   │
-│                           │                                     │
-│                  ┌────────▼────────┐                            │
-│                  │  Contradiction  │                            │
-│                  │  Detector       │                            │
-│                  │  (Continuous)   │                            │
-│                  └────────┬────────┘                            │
-│                           │                                     │
-│                  ┌────────▼────────┐                            │
-│                  │  Query Engine   │                            │
-│                  │  & API          │                            │
-│                  └─────────────────┘                            │
-│                                                                  │
-└─────────────────────────────────────────────────────────────────┘
-```
+When employees leave, companies lose undocumented decisions and context — this quietly costs enterprises huge onboarding time and repeated mistakes. This agent solves that by:
 
-## Features
-
-- **Continuous Ingestion**: Listens to Slack, Google Docs, and meeting transcripts
-- **Decision Extraction**: Uses LLM to extract decisions, rationale, and context
-- **Semantic Search**: Vector database for finding related decisions
-- **Contradiction Detection**: Proactively flags conflicting decisions
-- **Query Interface**: Natural language queries about past decisions
-- **Knowledge Graph**: Tracks relationships between decisions
+1. **Continuous Ingestion**: Automatically capturing decisions from Slack, Google Docs, and meeting transcripts
+2. **Decision Extraction**: Using LLMs to identify and structure decisions with their rationale and context
+3. **Semantic Search**: Vector database for finding related decisions even with different wording
+4. **Contradiction Detection**: Proactively flagging conflicting decisions before they cause problems
+5. **Natural Language Queries**: Ask "Why did we choose AWS over GCP?" and get comprehensive answers
 
 ## Quick Start
 
-1. Set up environment variables in `.env`:
-   ```
-   OPENAI_API_KEY=your_key_here
-   SLACK_BOT_TOKEN=xoxb-...
-   SLACK_APP_TOKEN=xapp-...
-   ```
+### 1. Install Dependencies
 
-2. Run the agent:
-   ```bash
-   python main.py
-   ```
+```bash
+pip install -r requirements.txt
+```
 
-3. Query the knowledge base:
-   ```bash
-   python query_agent.py "Why did we choose AWS over GCP?"
-   ```
+### 2. Configure Environment
+
+Create a `.env` file with your API keys:
+
+```bash
+# Required for LLM features
+OPENAI_API_KEY=your_openai_api_key_here
+
+# Optional: Slack integration
+SLACK_BOT_TOKEN=xoxb-...
+SLACK_APP_TOKEN=xapp-...
+SLACK_CHANNELS=general,random,engineering
+
+# Optional: Google Docs integration
+GOOGLE_CREDENTIALS_PATH=/path/to/service_account.json
+GOOGLE_DOCS_FOLDER_IDS=folder_id_1,folder_id_2
+```
+
+### 3. Run the Agent
+
+```bash
+# Start the continuous agent (ingests and monitors)
+python main.py
+```
+
+### 4. Query the Knowledge Base
+
+```bash
+# Interactive mode
+python query_agent.py
+
+# Single query
+python query_agent.py "Why did we choose PostgreSQL over MongoDB?"
+
+# Add sample data for testing
+python query_agent.py --add-samples
+
+# View stats
+python query_agent.py /stats
+```
 
 ## Project Structure
 
 ```
 institutional-knowledge-agent/
-├── main.py                 # Main entry point
-├── config.py              # Configuration management
+├── main.py                      # Main entry point (continuous agent)
+├── config.py                    # Configuration management
+├── query_agent.py               # Interactive query CLI
 ├── models/
-│   ├── decision.py        # Decision data models
-│   └── document.py        # Document data models
+│   └── decision.py              # Decision, Contradiction, Document models
 ├── ingestors/
-│   ├── slack_ingestor.py  # Slack message ingestion
-│   ├── docs_ingestor.py   # Google Docs ingestion
-│   └── transcript_ingestor.py  # Meeting transcript ingestion
+│   ├── slack_ingestor.py        # Slack message ingestion
+│   ├── docs_ingestor.py         # Google Docs ingestion
+│   └── transcript_ingestor.py   # Meeting transcript ingestion
 ├── processors/
-│   ├── document_processor.py  # Document preprocessing
-│   └── decision_extractor.py  # LLM-based decision extraction
+│   └── decision_extractor.py    # LLM-based decision extraction
 ├── storage/
-│   ├── vector_store.py    # ChromaDB vector storage
-│   └── knowledge_graph.py # Decision relationship graph
+│   └── vector_store.py          # ChromaDB vector storage
 ├── detector/
-│   └── contradiction_detector.py  # Detects conflicting decisions
+│   └── contradiction_detector.py # Detects conflicting decisions
 ├── api/
-│   └── query_engine.py    # Query interface
+│   └── query_engine.py          # Natural language query interface
 └── tests/
-    └── test_agent.py      # Test suite
+    └── test_agent.py            # Test suite
 ```
+
+## Key Features
+
+### 1. Multi-Source Ingestion
+
+- **Slack**: Captures messages from configured channels in real-time or batch mode
+- **Google Docs**: Reads documents from specified Drive folders
+- **Meeting Transcripts**: Parses Zoom and Google Meet transcript exports
+
+### 2. Intelligent Decision Extraction
+
+The LLM-powered extractor identifies:
+- What was decided
+- Why it was decided (rationale)
+- Context and background
+- Who made the decision
+- Confidence score
+
+### 3. Semantic Search
+
+Using ChromaDB with sentence transformers (or OpenAI embeddings), find related decisions even when using different terminology.
+
+### 4. Contradiction Detection
+
+Automatically detects conflicts between decisions:
+- **Direct contradictions**: Opposite choices (e.g., "use AWS" vs "use GCP")
+- **Partial overlaps**: Some aspects conflict
+- **Temporal conflicts**: Newer decisions should supersede older ones
+- **Rationale conflicts**: Compatible decisions but inconsistent reasoning
+
+Severity levels: `critical`, `high`, `medium`, `low`
+
+### 5. Natural Language Queries
+
+Ask questions like:
+- "Why did we choose React over Vue?"
+- "What infrastructure decisions have we made?"
+- "Show me all hiring-related decisions"
+- "Have we changed our cloud strategy?"
+
+## Example Usage
+
+### Adding Decisions Programmatically
+
+```python
+from models.decision import Decision, DecisionType, SourceType
+from storage.vector_store import vector_store
+
+decision = Decision(
+    id="dec_001",
+    title="Migrate to AWS from GCP",
+    description="Decision to migrate all infrastructure to AWS by Q2 2024",
+    rationale="AWS offers better pricing (30% cost reduction) and more mature services",
+    context="After 6 months of evaluation and POC testing",
+    decision_type=DecisionType.TECHNICAL,
+    status="active",
+    decision_makers=["Alice Chen", "Bob Smith"],
+    source_type=SourceType.SLACK,
+    source_id="C12345-1699900000",
+    source_text="After reviewing proposals, we've decided to move forward with AWS...",
+    confidence_score=0.95,
+    tags=["infrastructure", "cloud", "migration"]
+)
+
+vector_store.add_decision(decision)
+```
+
+### Querying
+
+```python
+from api.query_engine import QueryEngine
+import asyncio
+
+async def query_kb():
+    engine = QueryEngine()
+    
+    # Natural language query
+    result = await engine.query("Why did we choose AWS?")
+    print(result["answer"])
+    print(f"Sources: {result['sources']}")
+    print(f"Confidence: {result['confidence']:.0%}")
+    
+    # Get statistics
+    stats = engine.get_stats()
+    print(f"Total decisions: {stats['total_decisions']}")
+
+asyncio.run(query_kb())
+```
+
+### Checking for Contradictions
+
+```python
+from detector.contradiction_detector import ContradictionDetector
+import asyncio
+
+async def check_contradictions():
+    detector = ContradictionDetector()
+    
+    # Check a new decision against all existing ones
+    contradictions = await detector.check_decision_against_all(new_decision)
+    
+    for c in contradictions:
+        print(f"⚠️  {c.severity.upper()}: {c.conflict_description}")
+
+asyncio.run(check_contradictions())
+```
+
+## Without OpenAI API Key
+
+The system works without an OpenAI API key:
+- ✅ Vector storage with local sentence transformers
+- ✅ Semantic search
+- ✅ Decision storage and retrieval
+- ❌ LLM-powered decision extraction (requires API key)
+- ❌ LLM-powered contradiction detection (requires API key)
+- ❌ LLM-synthesized answers (falls back to formatted search results)
+
+## Use Cases
+
+1. **Onboarding**: New hires can understand why decisions were made
+2. **Knowledge Retention**: Preserve context when employees leave
+3. **Decision Auditing**: Track how and why strategies evolved
+4. **Conflict Prevention**: Catch contradictory decisions early
+5. **Meeting Efficiency**: Reduce repeated discussions of settled topics
 
 ## License
 
