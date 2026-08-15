@@ -62,6 +62,23 @@ export function useRelatedDecisions(id: string, limit = 5) {
   return { data, loading, error };
 }
 
+export function useDecisionTimeline(id: string) {
+  const [data, setData] = useState<{ timeline: any[]; total: number } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (id) {
+      api.getDecisionTimeline(id)
+        .then(setData)
+        .catch((err) => setError(err.message))
+        .finally(() => setLoading(false));
+    }
+  }, [id]);
+
+  return { data, loading, error };
+}
+
 export function useQuery() {
   const [data, setData] = useState<any | null>(null);
   const [loading, setLoading] = useState(false);

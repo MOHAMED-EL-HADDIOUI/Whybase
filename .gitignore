@@ -1,25 +1,6 @@
 ```
-# Dependencies
-node_modules/
-
-# Database
+# Database files
 chroma_db/
-
-# Environment
-.env
-.env.local
-*.env.*
-
-# Logs
-*.log
-
-# Temporary files
-*.tmp
-*.swp
-
-# Editors
-.vscode/
-.idea/
 
 # Python
 __pycache__/
@@ -27,10 +8,45 @@ __pycache__/
 *.pyo
 *.pyd
 .Python
+env/
 venv/
 .venv/
+.ENV
+.python-version
+pip-log.txt
+pip-delete-this-directory.txt
+.tox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.log
+*.sqlite3
+*.sqlite3-journal
+
+# Frontend
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+/dist
+/build
+/.next
+/nuxt
+/.nuxt
+/public/dist
+/public/build
+/tmp
+*.tmp
+*.temp
+
+# Environment specific
 .env
+.env.local
+.env.*
+!.env.example
 ```.next/
 dist/
 build/
-.next/

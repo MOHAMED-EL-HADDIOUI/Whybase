@@ -231,12 +231,80 @@ async def get_related_decisions(decision_id: str, limit: int = 5):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@app.get("/api/decisions/{decision_id}/timeline")
+async def get_decision_timeline(decision_id: str):
+    """Get historical timeline of decisions related to a topic."""
+    try:
+        decision_data = vector_store.get_decision(decision_id)
+        if not decision_data:
+            raise HTTPException(status_code=404, detail="Decision not found")
+
+        metadata = decision_data.get("metadata", {})
+        
+        # Get all decisions and filter by similar topics/tags
+        all_decisions = vector_store.get_all_decisions(limit=1000)
+        
+        # Extract tags from the target decision
+        target_tags = set(metadata.get("tags", "").split(",")) if metadata.get("tags") else set()
+        target_type = metadata.get("decision_type", "")
+        
+        # Find decisions with overlapping tags or same type
+        timeline_decisions = []
+        for dec in all_decisions:
+            dec_metadata = dec.get("metadata", {})
+            dec_tags = set(dec_metadata.get("tags", "").split(",")) if dec_metadata.get("tags") else set()
+            dec_type = dec_metadata.get("decision_type", "")
+            
+            # Include if tags overlap or same type
+            if (target_tags & dec_tags) or (target_type == dec_type and target_type):
+                timeline_decisions.append({
+                    "id": dec_metadata.get("id"),
+                    "title": dec_metadata.get("title"),
+                    "created_at": dec_metadata.get("created_at"),
+                    "status": dec_metadata.get("status"),
+                    "type": dec_type,
+                    "tags": dec_metadata.get("tags", ""),
+                    "is_target": dec_metadata.get("id") == decision_id
+                })
+        
+        # Sort by date
+        timeline_decisions.sort(key=lambda x: x.get("created_at", ""))
+        
+        return {"timeline": timeline_decisions, "total": len(timeline_decisions)}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting timeline: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# In-memory contradiction store (in production, persist to database)
+contradiction_store: Dict[str, Contradiction] = {}
+
+
 @app.get("/api/contradictions")
 async def get_contradictions():
     """Get all detected contradictions."""
-    # For now, return empty - contradiction detection requires LLM
-    # In production, this would query a contradictions store
-    return {"contradictions": [], "total": 0}
+    contradictions_list = list(contradiction_store.values())
+    
+    return {
+        "contradictions": [
+            {
+                "id": c.id,
+                "decision_1_id": c.decision_1_id,
+                "decision_2_id": c.decision_2_id,
+                "conflict_description": c.conflict_description,
+                "conflict_type": c.conflict_type,
+                "severity": c.severity,
+                "confidence_score": c.confidence_score,
+                "resolved": c.resolved,
+                "resolution_notes": c.resolution_notes,
+                "detected_at": c.detected_at.isoformat()
+            }
+            for c in contradictions_list
+        ],
+        "total": len(contradictions_list)
+    }
 
 
 @app.post("/api/contradictions/check")
@@ -257,7 +325,10 @@ async def check_contradictions(background_tasks: BackgroundTasks):
             ingestion_status["last_success"] = asyncio.get_event_loop().time()
             ingestion_status["items_processed"] = len(contradictions)
             
-            # Store contradictions (in production, persist to database)
+            # Store contradictions in memory
+            for c in contradictions:
+                contradiction_store[c.id] = c
+            
             logger.info(f"Contradiction check complete: {len(contradictions)} found")
             
         except Exception as e:
@@ -268,6 +339,32 @@ async def check_contradictions(background_tasks: BackgroundTasks):
     
     background_tasks.add_task(run_contradiction_check)
     return {"status": "started"}
+
+
+@app.post("/api/contradictions/{contradiction_id}/resolve")
+async def resolve_contradiction(contradiction_id: str, action: dict):
+    """Resolve or dismiss a contradiction."""
+    if contradiction_id not in contradiction_store:
+        raise HTTPException(status_code=404, detail="Contradiction not found")
+    
+    contradiction = contradiction_store[contradiction_id]
+    action_type = action.get("action", "dismiss")
+    notes = action.get("notes", "")
+    
+    if action_type == "resolve":
+        contradiction.resolved = True
+        contradiction.resolution_notes = f"Marked as resolved: {notes}"
+        logger.info(f"Contradiction {contradiction_id} resolved: {notes}")
+    elif action_type == "dismiss":
+        contradiction.resolved = True
+        contradiction.resolution_notes = f"Dismissed: {notes}"
+        logger.info(f"Contradiction {contradiction_id} dismissed: {notes}")
+    elif action_type == "mark_intentional":
+        contradiction.resolved = True
+        contradiction.resolution_notes = f"Marked as intentional change: {notes}"
+        logger.info(f"Contradiction {contradiction_id} marked as intentional: {notes}")
+    
+    return {"status": "resolved", "id": contradiction_id}
 
 
 @app.get("/api/sources")

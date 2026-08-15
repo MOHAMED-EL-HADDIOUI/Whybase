@@ -40,6 +40,10 @@ export async function getRelatedDecisions(id: string, limit = 5) {
   return fetchAPI<{ related: any[]; total: number }>(`/api/decisions/${id}/related?limit=${limit}`);
 }
 
+export async function getDecisionTimeline(id: string) {
+  return fetchAPI<{ timeline: any[]; total: number }>(`/api/decisions/${id}/timeline`);
+}
+
 export async function addDecision(decision: any) {
   return fetchAPI<{ status: string; id: string }>('/api/decisions', {
     method: 'POST',
