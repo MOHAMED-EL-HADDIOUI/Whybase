@@ -1,52 +1,67 @@
-```gitignore
-# Python
+```
+# Dependencies
+node_modules/
 __pycache__/
 *.pyc
 *.pyo
 *.pyd
 .Python
-env/
 venv/
+env/
+ENV/
 .venv/
-.ENV
-.ENV.local
 .env
 .env.local
 .env.*
-.venv/
-venv/
-ENV/
-.env.bak
-.env.local.bak
-.python-version
-pip-log.txt
-pip-delete-this-directory.txt
-.tox/
-.coverage
-.coverage.*
-.cache
-nosetests.xml
-coverage.xml
-*.cover
-*.log
-.git/modules/
-.DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
-Thumbs.db
-.travis.yml
-.codeship.yml
-.circleci/config.yml
-.semaphore/semaphore.yml
-.shuttle.rs
-appveyor.yml
-wercker.yml
-lighthouseci/
-```node_modules/
-.next/
+!frontend/.env
+!frontend/.env.*
+
+# Build artifacts
 dist/
 build/
-node_modules/
+*.egg-info/
+.eggs/
+target/
+
+# Database
+chroma_db/
+
+# Logs
+*.log
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*.tmp
+
+# Coverage
+coverage/
+htmlcov/
+.coverage
+
+# Python specific
+*.so
+.Python
+*.pyc
+*.pyo
+*.pyd
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+
+# Frontend specific
+frontend/dist/
+frontend/build/
+frontend/node_modules/
+frontend/.env
+frontend/.env.local
+frontend/.env.*
+!frontend/.env
+!frontend/.env.*
+```.next/
