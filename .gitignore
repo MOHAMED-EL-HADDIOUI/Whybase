@@ -44,3 +44,4 @@ wheels/
 MANIFEST
 ```node_modules/
 .next/
+node_modules/
