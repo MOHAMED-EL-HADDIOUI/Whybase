@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
-import { Brain, Search, FileText, Timeline as TimelineIcon, AlertTriangle, Database, Download, Settings, Home } from 'lucide-react';
+import { Brain, Search, FileText, AlertTriangle as AlertTriangleIcon, Database, Download, Settings, Home } from 'lucide-react';
 import Dashboard from './pages/Dashboard';
 import AskKnowledge from './pages/AskKnowledge';
 import Decisions from './pages/Decisions';
@@ -14,7 +14,7 @@ const navItems = [
   { path: '/ask', icon: Search, label: 'Ask Knowledge' },
   { path: '/decisions', icon: FileText, label: 'Decisions' },
   { path: '/timeline', icon: Timeline, label: 'Timeline' },
-  { path: '/contradictions', icon: AlertTriangle, label: 'Contradictions' },
+  { path: '/contradictions', icon: AlertTriangleIcon, label: 'Contradictions' },
   { path: '/sources', icon: Database, label: 'Sources' },
   { path: '/ingestion', icon: Download, label: 'Ingestion' },
 ];

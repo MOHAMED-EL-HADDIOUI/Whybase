@@ -1,5 +1,5 @@
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft, FileText, Calendar, User, Tag, CheckCircle, Clock, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, FileText, Calendar, User, Tag, CheckCircle, Clock } from 'lucide-react';
 import { useDecision, useRelatedDecisions } from '../hooks/useApi';
 
 export default function DecisionDetail() {

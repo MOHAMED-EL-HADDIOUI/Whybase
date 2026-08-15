@@ -5,7 +5,6 @@ import { useQuery } from '../hooks/useApi';
 export default function AskKnowledge() {
   const [question, setQuestion] = useState('');
   const { data: result, loading, error, query } = useQuery();
-  const [history, setHistory] = useState<{ question: string; timestamp: Date }[]>([]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -13,7 +12,6 @@ export default function AskKnowledge() {
 
     try {
       await query(question);
-      setHistory(prev => [...prev, { question, timestamp: new Date() }]);
     } catch (err) {
       console.error('Query failed:', err);
     }

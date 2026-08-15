@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Download, Play, Clock, CheckCircle, AlertCircle, Database, FileText, MessageSquare } from 'lucide-react';
-import { useIngestionStatus } from '../hooks/useApi';
+import { useIngestionStatus, useSources } from '../hooks/useApi';
 
 export default function Ingestion() {
-  const { data, loading, error } = useIngestionStatus();
+  const { data, loading } = useIngestionStatus();
+  const { sync } = useSources();
   const [syncing, setSyncing] = useState<string | null>(null);
 
   if (loading) {
@@ -20,7 +21,6 @@ export default function Ingestion() {
   }
 
   const isRunning = data?.running;
-  const lastRun = data?.last_run ? new Date(data.last_run * 1000).toLocaleString() : 'Never';
   const lastSuccess = data?.last_success ? new Date(data.last_success * 1000).toLocaleString() : 'Never';
   const itemsProcessed = data?.items_processed || 0;
   const errors = data?.errors || [];
@@ -30,6 +30,15 @@ export default function Ingestion() {
     { name: 'Google Docs', type: 'gdocs', icon: FileText },
     { name: 'Meeting Transcripts', type: 'transcripts', icon: Database },
   ];
+
+  const handleSync = async (sourceType: string) => {
+    setSyncing(sourceType);
+    try {
+      await sync(sourceType);
+    } finally {
+      setSyncing(null);
+    }
+  };
 
   return (
     <div className="p-8 max-w-5xl mx-auto">
@@ -90,22 +99,23 @@ export default function Ingestion() {
           {sources.map((source) => (
             <button
               key={source.name}
-              onClick={() => console.log(`Sync ${source.type}`)}
+              onClick={() => handleSync(source.type)}
               disabled={syncing !== null}
               className="flex items-center gap-3 p-4 border border-slate-200 rounded-lg hover:border-blue-300 hover:bg-blue-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <source.icon className="w-6 h-6 text-slate-400" />
+              <source.icon className={`w-6 h-6 ${syncing === source.type ? 'text-blue-600 animate-pulse' : 'text-slate-400'}`} />
               <div className="text-left">
                 <p className="font-medium text-slate-900">{source.name}</p>
-                <p className="text-xs text-slate-500">Click to sync</p>
+                <p className="text-xs text-slate-500">{syncing === source.type ? 'Syncing...' : 'Click to sync'}</p>
               </div>
-              <Play className="w-5 h-5 text-blue-600 ml-auto" />
+              {syncing === source.type ? (
+                <Clock className="w-5 h-5 text-blue-600 ml-auto animate-spin" />
+              ) : (
+                <Play className="w-5 h-5 text-blue-600 ml-auto" />
+              )}
             </button>
           ))}
         </div>
-        <p className="text-xs text-slate-500 mt-4">
-          Note: Full API integration pending. Currently triggers a demo sync.
-        </p>
       </div>
 
       {/* Errors */}

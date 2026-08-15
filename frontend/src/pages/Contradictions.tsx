@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { AlertTriangle, CheckCircle, XCircle, Shield, Clock } from 'lucide-react';
+import { AlertTriangle, CheckCircle, Shield, Clock } from 'lucide-react';
 import { useContradictions } from '../hooks/useApi';
 
 export default function Contradictions() {
-  const { data, loading, error, check } = useContradictions();
+  const { data, loading, check } = useContradictions();
   const [checking, setChecking] = useState(false);
 
   const handleCheck = async () => {
@@ -15,10 +15,7 @@ export default function Contradictions() {
     }
   };
 
-  // Mock contradictions for demo (backend integration pending)
-  const mockContradictions = [];
-
-  const contradictions = data?.contradictions || mockContradictions;
+  const contradictions = data?.contradictions || [];
 
   const getSeverityColor = (severity: string) => {
     switch (severity) {

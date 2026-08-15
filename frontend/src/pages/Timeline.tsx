@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Calendar, Clock, FileText, AlertTriangle, TrendingUp } from 'lucide-react';
+import { Calendar, FileText } from 'lucide-react';
 import { useDecisions } from '../hooks/useApi';
 
 export default function Timeline() {
