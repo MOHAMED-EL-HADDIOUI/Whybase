@@ -8,14 +8,19 @@ __pycache__/
 *.pyo
 *.pyd
 
-# Virtual environments
-venv/
-.venv/
+# Logs
+*.log
+
+# Environment files
 .env
 .env.local
+*.env.*
+
+# Dependencies
+.venv/
+venv/
+env/
 ```node_modules/
 .next/
 dist/
 build/
-*.log
-node_modules/

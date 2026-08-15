@@ -47,9 +47,13 @@ class DecisionExtractor:
     """Extracts structured decisions from unstructured text using LLM."""
     
     def __init__(self):
+        # Get LLM configuration from config
+        llm_config = config.llm_client_config
+        
         self.llm = ChatOpenAI(
             model=config.openai_model,
-            temperature=0.1  # Low temperature for consistent extraction
+            temperature=0.1,  # Low temperature for consistent extraction
+            **llm_config
         )
         
         self.prompt = ChatPromptTemplate.from_messages([

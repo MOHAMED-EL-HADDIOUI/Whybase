@@ -19,9 +19,13 @@ class ContradictionDetector:
     """Detects contradictions between decisions using LLM reasoning."""
     
     def __init__(self):
+        # Get LLM configuration from config (supports custom base_url)
+        llm_config = config.llm_client_config
+        
         self.llm = ChatOpenAI(
             model=config.openai_model,
-            temperature=0.0  # Deterministic for contradiction detection
+            temperature=0.0,  # Deterministic for contradiction detection
+            **llm_config
         )
         
         self.prompt = ChatPromptTemplate.from_messages([

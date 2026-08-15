@@ -29,11 +29,19 @@ class VectorStore:
         # Use OpenAI embeddings if API key is available and valid, otherwise use default
         if config.openai_api_key and config.openai_api_key != "your_openai_api_key_here":
             try:
-                self.embedding_fn = embedding_functions.OpenAIEmbeddingFunction(
-                    api_key=config.openai_api_key,
-                    model_name="text-embedding-3-small"
-                )
-                logger.info("Using OpenAI embeddings")
+                # Check if using custom base URL (OpenAI-compatible API)
+                if config.openai_base_url:
+                    # For custom APIs, use sentence transformers to avoid compatibility issues
+                    logger.info("Using custom API endpoint - falling back to local embeddings for compatibility")
+                    self.embedding_fn = embedding_functions.SentenceTransformerEmbeddingFunction(
+                        model_name="all-MiniLM-L6-v2"
+                    )
+                else:
+                    self.embedding_fn = embedding_functions.OpenAIEmbeddingFunction(
+                        api_key=config.openai_api_key,
+                        model_name="text-embedding-3-small"
+                    )
+                    logger.info("Using OpenAI embeddings")
             except Exception as e:
                 logger.warning(f"OpenAI embedding setup failed: {e}. Falling back to local embeddings.")
                 self.embedding_fn = embedding_functions.SentenceTransformerEmbeddingFunction(

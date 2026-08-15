@@ -5,15 +5,17 @@ from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 from typing import Optional
 
+
 load_dotenv()
 
 
 class Config(BaseModel):
     """Configuration settings for the agent."""
     
-    # OpenAI API
+    # OpenAI API (or compatible API)
     openai_api_key: str = Field(default_factory=lambda: os.getenv("OPENAI_API_KEY", ""))
-    openai_model: str = Field(default="gpt-4o-mini")
+    openai_model: str = Field(default_factory=lambda: os.getenv("OPENAI_MODEL", "gpt-4o-mini"))
+    openai_base_url: Optional[str] = Field(default_factory=lambda: os.getenv("OPENAI_BASE_URL"))
     
     # Slack configuration
     slack_bot_token: Optional[str] = Field(default_factory=lambda: os.getenv("SLACK_BOT_TOKEN"))
@@ -45,6 +47,14 @@ class Config(BaseModel):
     def is_google_docs_enabled(self) -> bool:
         """Check if Google Docs integration is configured."""
         return bool(self.google_credentials_path)
+    
+    @property
+    def llm_client_config(self) -> dict:
+        """Get LLM client configuration."""
+        config_dict = {"api_key": self.openai_api_key}
+        if self.openai_base_url:
+            config_dict["base_url"] = self.openai_base_url
+        return config_dict
     
     def validate(self) -> bool:
         """Validate that required configuration is present."""

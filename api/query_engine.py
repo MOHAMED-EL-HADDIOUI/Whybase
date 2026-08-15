@@ -23,9 +23,13 @@ class QueryEngine:
         
         if config.openai_api_key and config.openai_api_key != "your_openai_api_key_here":
             try:
+                # Get LLM configuration from config (supports custom base_url)
+                llm_config = config.llm_client_config
+                
                 self.llm = ChatOpenAI(
                     model=config.openai_model,
-                    temperature=0.1
+                    temperature=0.1,
+                    **llm_config
                 )
                 self.prompt = ChatPromptTemplate.from_messages([
                     ("system", """You are an expert assistant for querying institutional knowledge and decisions.
