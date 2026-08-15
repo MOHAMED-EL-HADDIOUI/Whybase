@@ -65,3 +65,4 @@ frontend/.env.*
 !frontend/.env
 !frontend/.env.*
 ```.next/
+.next/
