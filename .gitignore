@@ -45,3 +45,4 @@ htmlcov/
 *.so
 *.egg
 ```.next/
+.next/
