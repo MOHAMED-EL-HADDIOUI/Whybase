@@ -1,68 +1,47 @@
 ```
-# Dependencies
-node_modules/
-__pycache__/
-*.pyc
-*.pyo
-*.pyd
-.Python
-venv/
-env/
-ENV/
-.venv/
-.env
-.env.local
-.env.*
-!frontend/.env
-!frontend/.env.*
-
-# Build artifacts
-dist/
-build/
-*.egg-info/
-.eggs/
-target/
-
-# Database
+# Database files
 chroma_db/
 
-# Logs
+# Environment files
+.env
+.env.local
+*.env.*
+
+# Dependencies
+node_modules/
+venv/
+.venv/
+__pycache__/
+*.egg-info/
+dist/
+build/
+target/
+.gradle/
+
+# Logs and temporary files
 *.log
+*.tmp
+*.swp
+*.swo
+
+# Editors
+.vscode/
+.idea/
 
 # OS generated files
 .DS_Store
 Thumbs.db
 
-# Editor
-.vscode/
-.idea/
-*.swp
-*.swo
-*.tmp
-
-# Coverage
+# Coverage reports
 coverage/
 htmlcov/
 .coverage
 
 # Python specific
-*.so
-.Python
 *.pyc
 *.pyo
 *.pyd
-__pycache__/
-.pytest_cache/
-.mypy_cache/
-
-# Frontend specific
-frontend/dist/
-frontend/build/
-frontend/node_modules/
-frontend/.env
-frontend/.env.local
-frontend/.env.*
-!frontend/.env
-!frontend/.env.*
+.Python
+*.so
+*.egg
 ```.next/
-.next/
