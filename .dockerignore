@@ -1,0 +1,20 @@
+# Runtime data (mounted as a volume, never baked into the image)
+chroma_db/
+static/
+*.log
+.env
+
+# VCS / tooling
+.git/
+.github/
+.claude/
+audit-report.html
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Frontend (sources are copied in; build artifacts are not)
+frontend/node_modules/
+frontend/dist/

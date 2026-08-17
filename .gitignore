@@ -15,12 +15,19 @@ __pycache__/
 .env
 .env.local
 *.env.*
+!.env.example
+
+# Built dashboard served by the API server (Docker image builds its own)
+static/
+
+# Local tooling (may contain machine-specific secrets)
+.claude/
 
 # Dependencies
 .venv/
 venv/
 env/
-```node_modules/
+node_modules/
 .next/
 dist/
 build/

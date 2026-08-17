@@ -1,4 +1,11 @@
-# Institutional Knowledge Agent
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img src="assets/logo.svg" alt="Whybase — why your decisions were made" width="420">
+  </picture>
+</p>
+
+# Whybase
 
 An AI agent that continuously listens to meetings/Slack/docs, builds a structured, queryable "why did we do X" knowledge base, and proactively flags when a new decision contradicts an old one.
 
@@ -64,7 +71,7 @@ python query_agent.py /stats
 ## Project Structure
 
 ```
-institutional-knowledge-agent/
+whybase/
 ├── main.py                      # Main entry point (continuous agent)
 ├── config.py                    # Configuration management
 ├── query_agent.py               # Interactive query CLI
@@ -209,6 +216,14 @@ The system works without an OpenAI API key:
 3. **Decision Auditing**: Track how and why strategies evolved
 4. **Conflict Prevention**: Catch contradictory decisions early
 5. **Meeting Efficiency**: Reduce repeated discussions of settled topics
+
+## Author
+
+**Mohamed El Haddioui** — Software & AI Engineer
+
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-Mohamed%20El%20Haddioui-0A66C2?logo=linkedin&logoColor=white)](https://www.linkedin.com/in/mohamed-el-haddioui-ba8ba8170/)
+[![Portfolio](https://img.shields.io/badge/Portfolio-mohamedelhaddioui.netlify.app-0F172A?logo=netlify&logoColor=white)](https://mohamedelhaddioui.netlify.app/)
+[![Email](https://img.shields.io/badge/Email-mohamedelhaddiouioffcile%40gmail.com-D14836?logo=gmail&logoColor=white)](mailto:mohamedelhaddiouioffcile@gmail.com)
 
 ## License
 

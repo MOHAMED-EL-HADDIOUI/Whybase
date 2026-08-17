@@ -1,0 +1,700 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Whybase — Platform Audit</title>
+<style>
+:root{
+  --bg:#eef1f5; --surface:#ffffff; --surface2:#f5f7fa;
+  --ink:#1b2432; --muted:#5d6b7e; --faint:#8b98a9; --line:#d9dfe7;
+  --accent:#1c5bd8; --accent-ink:#123a8c; --accent-soft:#e6eefc;
+  --c-crit:#c81e3a; --c-crit-bg:#fdeaee;
+  --c-high:#c2570f; --c-high-bg:#fdf0e4;
+  --c-med:#96700a;  --c-med-bg:#faf3da;
+  --c-low:#4c5a6b;  --c-low-bg:#edf1f5;
+  --ok:#1f7a45; --ok-bg:#e4f3ea;
+  --font-display:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  --font-body:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --font-mono:ui-monospace,SFMono-Regular,"Cascadia Code",Consolas,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#10151d; --surface:#171e29; --surface2:#1e2734;
+    --ink:#e3e9f1; --muted:#9aa8ba; --faint:#6b7a8d; --line:#2a3547;
+    --accent:#6ea3ff; --accent-ink:#9cc0ff; --accent-soft:#1c2a44;
+    --c-crit:#ff6b81; --c-crit-bg:#3a1620;
+    --c-high:#f59e56; --c-high-bg:#362413;
+    --c-med:#e3c35c;  --c-med-bg:#33300f;
+    --c-low:#93a3b5;  --c-low-bg:#1d2632;
+    --ok:#4cc38a; --ok-bg:#12301f;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#10151d; --surface:#171e29; --surface2:#1e2734;
+  --ink:#e3e9f1; --muted:#9aa8ba; --faint:#6b7a8d; --line:#2a3547;
+  --accent:#6ea3ff; --accent-ink:#9cc0ff; --accent-soft:#1c2a44;
+  --c-crit:#ff6b81; --c-crit-bg:#3a1620;
+  --c-high:#f59e56; --c-high-bg:#362413;
+  --c-med:#e3c35c;  --c-med-bg:#33300f;
+  --c-low:#93a3b5;  --c-low-bg:#1d2632;
+  --ok:#4cc38a; --ok-bg:#12301f;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased}
+.page{max-width:1040px;margin:0 auto;padding:48px 28px 80px}
+h1,h2,h3{font-family:var(--font-display);font-weight:600;line-height:1.2;text-wrap:balance}
+code,.mono{font-family:var(--font-mono);font-size:.86em}
+a{color:var(--accent)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* masthead */
+.masthead{border-bottom:2px solid var(--ink);padding-bottom:28px;margin-bottom:8px}
+.eyebrow{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-family:var(--font-mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:18px}
+.stamp{border:1.5px solid var(--c-crit);color:var(--c-crit);padding:3px 10px;letter-spacing:.16em}
+h1{font-size:clamp(30px,4.5vw,44px);margin:0 0 14px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px 28px;margin-top:20px}
+.meta div{border-left:2px solid var(--line);padding-left:12px}
+.meta dt{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+.meta dd{margin:2px 0 0;font-size:13.5px;color:var(--ink)}
+.verdict{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);padding:18px 22px;margin:28px 0 0;display:flex;gap:22px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.verdict p{margin:0;max-width:62ch;font-size:14.5px;color:var(--muted)}
+.verdict p strong{color:var(--ink)}
+.counts{display:flex;gap:10px;flex-wrap:wrap}
+.count{font-family:var(--font-mono);font-size:12px;padding:5px 10px;border-radius:3px;white-space:nowrap}
+.count b{font-size:15px}
+.count.crit{background:var(--c-crit-bg);color:var(--c-crit)}
+.count.high{background:var(--c-high-bg);color:var(--c-high)}
+.count.med{background:var(--c-med-bg);color:var(--c-med)}
+.count.low{background:var(--c-low-bg);color:var(--c-low)}
+
+/* toc */
+.toc{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px 28px;margin:26px 0 0;padding:0;list-style:none}
+.toc a{display:flex;gap:10px;text-decoration:none;color:var(--muted);font-size:13.5px;padding:4px 0;border-bottom:1px dotted var(--line)}
+.toc a:hover{color:var(--accent)}
+.toc .n{font-family:var(--font-mono);color:var(--faint)}
+
+/* sections */
+section{margin-top:56px}
+.sec-head{display:flex;align-items:baseline;gap:14px;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:22px}
+.sec-head .n{font-family:var(--font-mono);font-size:13px;color:var(--accent);letter-spacing:.08em}
+.sec-head h2{margin:0;font-size:26px}
+h3{font-size:18px;margin:30px 0 12px}
+.sub-note{color:var(--muted);font-size:13.5px;margin:-6px 0 18px}
+
+/* findings */
+.finding{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--sev,var(--line));margin:0 0 14px;padding:16px 20px}
+.finding.sev-critical{--sev:var(--c-crit)} .finding.sev-high{--sev:var(--c-high)}
+.finding.sev-medium{--sev:var(--c-med)}  .finding.sev-low{--sev:var(--c-low)}
+.f-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.f-id{font-family:var(--font-mono);font-size:11.5px;letter-spacing:.06em;color:var(--muted);background:var(--surface2);border:1px solid var(--line);padding:2px 8px;border-radius:3px}
+.f-head h4{margin:0;font-family:var(--font-body);font-size:15.5px;font-weight:650;flex:1 1 auto;min-width:220px}
+.sev{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.12em;padding:3px 9px;border-radius:3px}
+.sev.critical{background:var(--c-crit-bg);color:var(--c-crit)}
+.sev.high{background:var(--c-high-bg);color:var(--c-high)}
+.sev.medium{background:var(--c-med-bg);color:var(--c-med)}
+.sev.low{background:var(--c-low-bg);color:var(--c-low)}
+.f-loc{font-family:var(--font-mono);font-size:11.5px;color:var(--faint);margin:0 0 8px}
+.finding p{margin:6px 0;font-size:14px}
+.finding ul{margin:6px 0;padding-left:20px}
+.finding li{font-size:13.5px;margin:3px 0;color:var(--muted)}
+.finding li strong{color:var(--ink)}
+.f-rec{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:13.5px;color:var(--muted)}
+.f-rec strong{color:var(--accent-ink);font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+
+/* positives */
+.positives{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.pos{background:var(--ok-bg);border:1px solid var(--line);border-left:3px solid var(--ok);padding:12px 16px;font-size:13.5px;margin:0}
+.pos b{display:block;color:var(--ok);font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:3px}
+
+/* tables */
+.tw{overflow-x:auto;background:var(--surface);border:1px solid var(--line);margin:14px 0}
+table{border-collapse:collapse;width:100%;min-width:760px;font-size:13px}
+th{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;text-align:left;color:var(--faint);padding:10px 12px;border-bottom:1.5px solid var(--line);background:var(--surface2)}
+td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:none}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td .fid{font-family:var(--font-mono);font-size:12px;white-space:nowrap}
+
+/* phases */
+.phase{background:var(--surface);border:1px solid var(--line);margin:0 0 14px;padding:18px 22px;display:grid;grid-template-columns:150px 1fr;gap:6px 22px}
+.phase .ph{font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;color:var(--accent);text-transform:uppercase}
+.phase .goal{font-size:12.5px;color:var(--faint);margin:4px 0 0}
+.phase ol{margin:0;padding-left:20px;grid-column:2}
+.phase li{font-size:13.5px;margin:5px 0;color:var(--muted)}
+.phase li strong{color:var(--ink)}
+.phase li .fid{font-family:var(--font-mono);font-size:11.5px;color:var(--accent-ink)}
+
+/* quick wins */
+.qw{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.win{background:var(--surface);border:1px solid var(--line);padding:14px 18px;font-size:13.5px;margin:0}
+.win .t{display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin-bottom:5px}
+.win .t b{font-size:14px}
+.effort{font-family:var(--font-mono);font-size:10.5px;color:var(--ok);background:var(--ok-bg);padding:2px 8px;border-radius:3px;white-space:nowrap}
+.win p{margin:0;color:var(--muted)}
+.win code{color:var(--ink)}
+
+.foot{margin-top:64px;padding-top:18px;border-top:2px solid var(--ink);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;color:var(--faint);text-transform:uppercase}
+@media (max-width:720px){
+  .phase{grid-template-columns:1fr}
+  .phase ol{grid-column:1}
+  .page{padding:32px 16px 64px}
+}
+@media print{
+  body{background:#fff}
+  .finding,.tw,.verdict{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<main class="page">
+
+<header class="masthead">
+  <div class="eyebrow">
+    <span>Technical Audit · Confidential</span>
+    <span class="stamp">Action Required</span>
+  </div>
+  <h1>Whybase — Platform Audit</h1>
+  <dl class="meta">
+    <div><dt>Subject</dt><dd>Whybase — FastAPI + ChromaDB backend, React 19 dashboard frontend</dd></div>
+    <div><dt>Scope</dt><dd>Software engineering · AI engineering · UI/UX engineering</dd></div>
+    <div><dt>Method</dt><dd>Line-level static review of all backend modules, all 8 frontend pages, hooks, API client, tests, and configuration</dd></div>
+    <div><dt>Date</dt><dd>15 August 2026</dd></div>
+  </dl>
+  <div class="verdict">
+    <p><strong>Verdict: architecturally sound, production-unready.</strong> The core loop — ingest, extract, store, detect contradictions, answer — is coherent, idempotent, and well-abstracted. But the platform has <strong>no authentication, no access control, and no operational durability</strong>; its most expensive AI routine scales quadratically; and several shipped UI controls do nothing. 44 findings: 2 critical, 17 high, 20 medium, 5 low. The path to production is clear and mostly sequential — phases 1–3 below are estimated at roughly five weeks of focused work.</p>
+    <div class="counts" aria-label="Finding counts by severity">
+      <span class="count crit"><b>2</b> Critical</span>
+      <span class="count high"><b>17</b> High</span>
+      <span class="count med"><b>20</b> Medium</span>
+      <span class="count low"><b>5</b> Low</span>
+    </div>
+  </div>
+</header>
+
+<nav aria-label="Contents">
+  <ul class="toc">
+    <li><a href="#s1"><span class="n">01</span> Executive Summary</a></li>
+    <li><a href="#s2"><span class="n">02</span> Detailed Findings — Software Engineering</a></li>
+    <li><a href="#s3"><span class="n">03</span> Detailed Findings — AI Engineering</a></li>
+    <li><a href="#s4"><span class="n">04</span> Detailed Findings — UI/UX Engineering</a></li>
+    <li><a href="#s5"><span class="n">05</span> Severity Classification</a></li>
+    <li><a href="#s6"><span class="n">06</span> Impact Analysis</a></li>
+    <li><a href="#s7"><span class="n">07</span> Prioritized Recommendations</a></li>
+    <li><a href="#s8"><span class="n">08</span> Quick Wins</a></li>
+  </ul>
+</nav>
+
+<section id="s1">
+  <div class="sec-head"><span class="n">01</span><h2>Executive Summary</h2></div>
+  <p>The platform is <em>Whybase</em>, an institutional knowledge agent: it ingests Slack conversations, Google Docs, and meeting transcripts; extracts decisions with an LLM; stores them in a ChromaDB vector store; detects contradictions between decisions; and answers natural-language questions over the accumulated knowledge. The idea is strong and the skeleton is honest — deterministic IDs make re-ingestion idempotent, contradiction pairs are named deterministically, and the frontend already has the pages this product needs.</p>
+  <p>The audit found a platform that works in a demo and would not survive a deployment:</p>
+  <ul>
+    <li><strong>Security is absent, not weak.</strong> Every endpoint — including <code>DELETE /api/decisions</code> — is unauthenticated, CORS is a wildcard <em>with credentials</em>, and the server binds to all interfaces. Any page open in a browser on the network can read, empty, or poison the knowledge base (SW-01).</li>
+    <li><strong>Durability is missing where it matters.</strong> Contradictions, ingestion status, Slack watermarks, and processed-file markers live in process memory and evaporate on restart — meaning restarts both erase the Contradictions page and re-trigger duplicate work (SW-02).</li>
+    <li><strong>The flagship AI routine doesn't scale.</strong> Contradiction detection compares every decision pair with a full LLM call, sequentially, with no similarity pre-filter and no cross-run cache. At ~200 decisions this is ~20,000 sequential LLM calls per hourly cycle — days of wall time and linear cost growth (AI-01).</li>
+    <li><strong>The UI contains dead controls and fabricated data.</strong> "Mark Intentional" and "Dismiss" have no handlers, the Dashboard's contradiction count is a hard-coded <code>0</code>, the Timeline nav icon is a page component rendered at 20px, and the app has no responsive layout at all (UX-01–05).</li>
+    <li><strong>Trust signals are misleading.</strong> Answer "confidence" is the mean embedding-similarity of retrieved chunks, not retrieval quality; the Google Docs pipeline is unconfigurable because its folder IDs are never loaded from environment (AI-07, SW-03).</li>
+  </ul>
+  <p>Against the audit criteria: <strong>Completeness</strong> — the loop is end-to-end, but two of three ingestors are never wired into the running agent and <code>.docx</code> transcripts are never parsed. <strong>Quality</strong> — clean abstractions undermined by fragile JSON parsing, swallowed exceptions, and blocking I/O in async code. <strong>Consistency</strong> — good visual consistency; inconsistent state management and duplicated logic underneath. <strong>User-centricity</strong> — solid empty/loading/error states, but several interactions lead nowhere. <strong>Future-proofing</strong> — no CI, no container, no evals, and an embedding-model switch that silently corrupts the store.</p>
+  <h3>What's already working well</h3>
+  <div class="positives">
+    <p class="pos"><b>Data layer</b> Idempotent ingestion via deterministic decision &amp; contradiction IDs; upsert semantics make re-runs safe by design.</p>
+    <p class="pos"><b>Frontend polish</b> Loading skeletons, error states, and empty states on every page — a bar many production apps miss.</p>
+    <p class="pos"><b>Graceful degradation</b> The system falls back to local embeddings and template answers when no API key is present instead of crashing.</p>
+    <p class="pos"><b>Configuration</b> Pydantic-validated settings with a fail-fast startup check and no secrets logged.</p>
+    <p class="pos"><b>Modern frontend stack</b> React 19, Vite 8, TypeScript ~6, Tailwind v4, oxlint — current and maintainable.</p>
+  </div>
+</section>
+
+<section id="s2">
+  <div class="sec-head"><span class="n">02</span><h2>Detailed Findings — Software Engineering</h2></div>
+  <p class="sub-note">Architecture, scalability, security, error handling, testing, DevOps, data integrity.</p>
+
+  <article class="finding sev-critical">
+    <div class="f-head"><span class="f-id">SW-01</span><h4>No authentication or authorization anywhere</h4><span class="sev critical">Critical</span></div>
+    <p class="f-loc">api_server.py — all routes · CORS allow_origins=["*"] with allow_credentials=True · uvicorn bound to 0.0.0.0:8000</p>
+    <p>Every endpoint is anonymously accessible: querying the knowledge base, triggering source syncs, and <code>DELETE /api/decisions</code>, which empties the entire vector store. CORS is configured as wildcard <em>with credentials</em>, so any web page opened in a browser on the same network can call the API. The server binds all interfaces, exposing this beyond localhost.</p>
+    <ul>
+      <li><strong>Exploit path:</strong> one malicious or compromised page → <code>DELETE /api/decisions</code> → total knowledge loss; or silent insertion of fabricated decisions that later surface as "answers".</li>
+    </ul>
+    <p class="f-rec"><strong>Fix →</strong> Put all routes behind at least API-key auth (FastAPI dependency reading <code>X-API-Key</code>); restrict <code>allow_origins</code> to the actual frontend origin(s); bind to <code>127.0.0.1</code> behind a reverse proxy for any real deployment; gate the DELETE endpoint behind confirmation + admin role.</p>
+  </article>
+
+  <article class="finding sev-high">
+    <div class="f-head"><span class="f-id">SW-02</span><h4>Operational state lives in process memory</h4><span class="sev high">High</span></div>
+    <p class="f-loc">api_server.py: contradiction_store, ingestion_status · slack_ingestor.py: last_ingestion_time · transcript_ingestor.py: processed_files</p>
+    <p>Contradictions detected by the background agent are held in an in-memory list served to the API; ingestion status, the Slack incremental watermark, and the transcript processed-file set are likewise memory-only. Every restart wipes the Contradictions page, resets source status to "never synced", and causes Slack and transcripts to reprocess from scratch (duplicates are deduped by ID, but the work and API cost recur).</p>
+    <p class="f-rec"><strong>Fix →</strong> Persist contradictions and their resolution state as a Chroma collection (they are already named deterministically) or a SQLite sidecar; store watermarks and processed markers in the same durable store.</p>
+  </article>
+
+  <article class="finding sev-high">
+    <div class="f-head"><span class="f-id">SW-03</span><h4>Google Docs ingestion is unconfigurable</h4><span class="sev high">High</span></div>
+    <p class="f-loc">config.py: google_docs_folder_ids declared but never populated from environment</p>
+    <p>The setting exists in the schema but no code reads it from env, so there is no way to tell the Docs ingester which folders to watch short of editing code. One of the platform's three flagship sources is effectively un-deployable via configuration.</p>
+    <p class="f-rec"><strong>Fix →</strong> Parse a comma-separated <code>GOOGLE_DOCS_FOLDER_IDS</code> in <code>from_env()</code> (and <code>load_env_file</code>), document it, and cover with a test.</p>
+  </article>
+
+  <article class="finding sev-high">
+    <div class="f-head"><span class="f-id">SW-04</span><h4>Blocking synchronous I/O inside the async event loop</h4><span class="sev high">High</span></div>
+    <p class="f-loc">docs_ingestor.py: googleapiclient .execute() called directly inside async methods</p>
+    <p>The Google API client is synchronous; calling <code>.execute()</code> from <code>async</code> methods blocks the entire event loop for the duration of every network round-trip — stalling the API server, the agent loop, and any concurrent ingestion while a doc downloads.</p>
+    <p class="f-rec"><strong>Fix →</strong> Wrap calls in <code>asyncio.to_thread()</code> (or <code>run_in_executor</code>), or migrate to the async Google client. Apply the same treatment to any future blocking SDK.</p>
+  </article>
+
+  <article class="finding sev-high">
+    <div class="f-head"><span class="f-id">SW-05</span><h4>Continuous agent runs only the Slack pipeline</h4><span class="sev high">High</span></div>
+    <p class="f-loc">main.py: agent loop wires SlackIngester only; DocsIngester and TranscriptIngestor never instantiated</p>
+    <p>The standalone agent — the intended production entry point — ingests Slack only. Google Docs and meeting transcripts run only when triggered manually from the UI. "Autonomous knowledge capture" is currently one-third autonomous.</p>
+    <p class="f-rec"><strong>Fix →</strong> Add both ingesters to the agent loop with their own intervals (docs polling, transcript folder scan), each in its own try/except so one source failing never stops the others.</p>
+  </article>
+
+  <article class="finding sev-high">
+    <div class="f-head"><span class="f-id">SW-06</span><h4>Extracted decision context is discarded</h4><span class="sev high">High</span></div>
+    <p class="f-loc">storage/vector_store.py (context not stored) · api_server.py: get_decision returns context: "" with comment "Not stored in metadata"</p>
+    <p>The LLM extracts a <code>context</code> field for every decision; it is dropped before storage, the API hard-returns an empty string, and the frontend's Context section therefore never renders. The model pays tokens to produce data the product then throws away — and the detail page loses its most explanatory element.</p>
+    <p class="f-rec"><strong>Fix →</strong> Store <code>context</code> in document metadata, return it from the API, and backfill on next re-ingestion (IDs are deterministic, so upsert heals existing data).</p>
+  </article>
+
+  <article class="finding sev-high">
+    <div class="f-head"><span class="f-id">SW-07</span><h4>Endpoints with O(1000) working sets per request</h4><span class="sev high">High</span></div>
+    <p class="f-loc">api_server.py: /api/decisions/{id}/timeline fetches limit=1000 per call · query_engine.py: get_stats fetches up to 10,000</p>
+    <p>The timeline endpoint pulls up to 1,000 decisions and filters in Python on <em>every request</em>; stats pulls up to 10,000. Both re-embed nothing but still serialize and ship large result sets per call. This is fine at 50 decisions and a cliff at 2,000.</p>
+    <p class="f-rec"><strong>Fix →</strong> Add metadata filtering at the store level (Chromadb <code>where</code> clauses) and cache stats briefly; never fetch-then-filter in the request path.</p>
+  </article>
+
+  <article class="finding sev-medium">
+    <div class="f-head"><span class="f-id">SW-08</span><h4>Metadata flattened to comma-joined strings</h4><span class="sev medium">Medium</span></div>
+    <p class="f-loc">storage/vector_store.py: lists comma-joined, floats stringified on write; detector reconstructs Decisions from these strings</p>
+    <p>Chroma metadata must be scalar, so lists are joined with commas and numbers stringified. Any value containing a comma (common in participant lists and free text) corrupts on round-trip; the contradiction detector later parses these strings back into Decisions, propagating the loss — including losing <code>context</code> entirely.</p>
+    <p class="f-rec"><strong>Fix →</strong> Serialize structured fields as JSON strings (<code>json.dumps</code>) and parse on read — unambiguous and backward-compatible with a version marker.</p>
+  </article>
+
+  <article class="finding sev-medium">
+    <div class="f-head"><span class="f-id">SW-09</span><h4>Untyped, unvalidated resolve endpoint</h4><span class="sev medium">Medium</span></div>
+    <p class="f-loc">api_server.py: /api/contradictions/{id}/resolve accepts action: dict</p>
+    <p>The resolve action is an arbitrary dict: no schema, no validation of the action type, no persistence of the resolution. Combined with SW-02, "resolving" a contradiction survives until the next restart and can't be audited.</p>
+    <p class="f-rec"><strong>Fix →</strong> Define a Pydantic model (<code>action: Literal["keep_latest","keep_both","mark_intentional","dismiss"]</code>, optional note), persist the resolution with the contradiction.</p>
+  </article>
+
+  <article class="finding sev-medium">
+    <div class="f-head"><span class="f-id">SW-10</span><h4>Pagination is fetch-then-filter</h4><span class="sev medium">Medium</span></div>
+    <p class="f-loc">query_engine.py: list_decisions fetches limit*2 then filters in Python</p>
+    <p>Filtering by source/type/status happens after retrieval with a 2× fetch heuristic, so filtered lists silently truncate once the corpus grows — the API "works" while returning incomplete data.</p>
+    <p class="f-rec"><strong>Fix →</strong> Push filters into the vector store query and implement true offset/cursor pagination.</p>
+  </article>
+
+  <article class="finding sev-medium">
+    <div class="f-head"><span class="f-id">SW-11</span><h4>Slack ingestion has structural gaps</h4><span class="sev medium">Medium</span></div>
+    <p class="f-loc">slack_ingestor.py: unpaged conversations_list; limit=100 cap on first run; start_realtime_listening is a stub</p>
+    <p>The channel list is fetched without pagination (channels beyond Slack's first page are never ingested), first-run history is capped at 100 messages per channel regardless of the configured window, and the "real-time listening" entry point is an empty stub that silently does nothing.</p>
+    <p class="f-rec"><strong>Fix →</strong> Paginate with the cursor loop; on first run, walk history back to the configured window; either implement Socket Mode listening or remove the stub and say polling-only.</p>
+  </article>
+
+  <article class="finding sev-medium">
+    <div class="f-head"><span class="f-id">SW-12</span><h4>.docx transcripts are detected but never parsed</h4><span class="sev medium">Medium</span></div>
+    <p class="f-loc">transcript_ingestor.py: .docx files listed, only .txt content read</p>
+    <p>The folder scanner recognizes <code>.docx</code> transcripts but has no parser for them, so the most common meeting-export format contributes nothing. The poll loop also lacks a stop flag and <code>processed_files</code> is memory-only (see SW-02).</p>
+    <p class="f-rec"><strong>Fix →</strong> Add <code>python-docx</code> extraction, persist processed markers, add a cancellation flag to the poll loop.</p>
+  </article>
+
+  <article class="finding sev-medium">
+    <div class="f-head"><span class="f-id">SW-13</span><h4>No deployment story: no container, no CI, no env template</h4><span class="sev medium">Medium</span></div>
+    <p class="f-loc">repo root: no Dockerfile, no CI config, no .env.example; agent.log written without rotation; datetime.utcnow deprecated</p>
+    <p>The platform cannot be reproduced on another machine without tribal knowledge: dependencies for the agent (chromadb, langchain, google-api-python-client) aren't pinned in a visible lockfile for the backend, logging grows unbounded, and nothing enforces that tests pass before merge.</p>
+    <p class="f-rec"><strong>Fix →</strong> Add a backend <code>requirements.txt</code>/lockfile + <code>.env.example</code>, a multi-stage Dockerfile (API + agent), and a minimal CI job running <code>pytest</code> and the frontend <code>tsc -b &amp;&amp; vite build</code> + <code>oxlint</code>.</p>
+  </article>
+
+  <article class="finding sev-medium">
+    <div class="f-head"><span class="f-id">SW-14</span><h4>Tests exercise only models, config, and the store</h4><span class="sev medium">Medium</span></div>
+    <p class="f-loc">tests/test_agent.py: no coverage for api_server, decision_extractor, contradiction_detector, or any ingestor; tests run against the real ./chroma_db</p>
+    <p>The riskiest code — LLM response parsing, contradiction logic, API routes — has zero tests, and existing tests mutate the developer's live vector DB rather than a temp store.</p>
+    <p class="f-rec"><strong>Fix →</strong> Point tests at a temp-dir Chroma client; add unit tests for <code>_parse_llm_response</code> (malformed JSON cases), detector pair logic, and API routes via <code>httpx.AsyncClient</code> against the app.</p>
+  </article>
+
+  <article class="finding sev-low">
+    <div class="f-head"><span class="f-id">SW-15</span><h4>No rate limiting or request throttling</h4><span class="sev low">Low</span></div>
+    <p class="f-loc">api_server.py</p>
+    <p>Every endpoint — including those that trigger LLM calls and source syncs — can be invoked without limit. Even after auth lands, a stuck frontend loop or a curious user can run up model costs.</p>
+    <p class="f-rec"><strong>Fix →</strong> Add a simple in-process limiter (e.g., slowapi) on query/sync routes; revisit once behind a gateway.</p>
+  </article>
+</section>
+<section id="s3">
+  <div class="sec-head"><span class="n">03</span><h2>Detailed Findings — AI Engineering</h2></div>
+  <p class="sub-note">Model integration, prompt engineering, data pipelines, monitoring, ethics/bias, token &amp; cost optimization, fallbacks.</p>
+
+  <article class="finding sev-critical">
+    <div class="f-head"><span class="f-id">AI-01</span><h4>Contradiction detection is O(n²) in sequential LLM calls</h4><span class="sev critical">Critical</span></div>
+    <p class="f-loc">detector/contradiction_detector.py: pairwise loop over up to 1,000 decisions; sequential awaits; checked_pairs only lives within one run</p>
+    <p>Every pair of decisions is sent to the LLM for a full contradiction check, one after another, with no embedding-similarity pre-filter. At 200 decisions that is ~20,000 calls; at 1,000 it is ~500,000 — per hourly cycle. The <code>checked_pairs</code> set is per-run only, so each cycle re-checks every pair from scratch. Each new decision is also compared against up to 1,000 existing ones on every ingestion. This is the single largest cost and latency liability in the system.</p>
+    <p class="f-rec"><strong>Fix →</strong> Gate LLM checks behind an embedding-similarity pre-filter (only compare pairs above a cosine threshold — contradictions imply overlapping topics); persist checked pairs keyed by decision IDs; compare only new/updated decisions against the corpus, not the full Cartesian product; batch remaining checks with bounded concurrency.</p>
+  </article>
+
+  <article class="finding sev-high">
+    <div class="f-head"><span class="f-id">AI-02</span><h4>Fragile JSON parsing with the robust parser imported but unused</h4><span class="sev high">High</span></div>
+    <p class="f-loc">processors/decision_extractor.py: _parse_llm_response uses str.find('{') / rfind('}') + json.loads; PydanticOutputParser imported and never used</p>
+    <p>Structured output is recovered by slicing between the first <code>{</code> and last <code>}</code> in the raw response. Any brace in prose, nested JSON in quoted Slack text, or a truncated response breaks parsing — and the failure mode is a silent empty list (see AI-05). The codebase already imports <code>PydanticOutputParser</code>, which solves exactly this, but never wires it in.</p>
+    <p class="f-rec"><strong>Fix →</strong> Use LangChain's structured-output support (<code>.with_structured_output(DecisionList)</code>) or the already-imported parser; keep brace-slicing only as a last-resort fallback with explicit error logging.</p>
+  </article>
+
+  <article class="finding sev-high">
+    <div class="f-head"><span class="f-id">AI-03</span><h4>No chunking — whole documents sent to the model</h4><span class="sev high">High</span></div>
+    <p class="f-loc">processors/decision_extractor.py: entire document passed in one prompt</p>
+    <p>Long Google Docs and transcript files are submitted to the LLM as a single prompt. Anything exceeding the context window either errors (and is silently dropped) or is truncated by the client, losing decisions from the tail of the document. Cost per document also grows linearly with length even when only a paragraph contains decisions.</p>
+    <p class="f-rec"><strong>Fix →</strong> Chunk by heading/paragraph with overlap, extract per chunk, and rely on the existing deterministic IDs to dedupe; cap chunk size from model metadata.</p>
+  </article>
+
+  <article class="finding sev-high">
+    <div class="f-head"><span class="f-id">AI-04</span><h4>No retry, backoff, or timeout policy on LLM calls</h4><span class="sev high">High</span></div>
+    <p class="f-loc">decision_extractor.py, contradiction_detector.py, query_engine.py: raw awaits on ChatOpenAI with no retry wrapper</p>
+    <p>A single 429/5xx or network blip kills the current batch; extraction returns <code>[]</code> and moves on, so decisions in that document are lost until someone manually re-syncs. There is no exponential backoff, no jitter, no circuit breaker, and no surfaced failure count beyond an in-memory error list that resets on restart.</p>
+    <p class="f-rec"><strong>Fix →</strong> Wrap calls with tenacity (exponential backoff + jitter, 3 attempts), set explicit request timeouts, and persist per-source error state (pairs with SW-02).</p>
+  </article>
+
+  <article class="finding sev-high">
+    <div class="f-head"><span class="f-id">AI-05</span><h4>Extraction failures are silently swallowed</h4><span class="sev high">High</span></div>
+    <p class="f-loc">processors/decision_extractor.py: broad except returning []</p>
+    <p>Any exception during extraction — malformed JSON, API error, schema mismatch — is caught and converted into "zero decisions found". The system cannot distinguish "this document contains no decisions" from "extraction is broken", which makes data-loss bugs invisible and monitoring impossible.</p>
+    <p class="f-rec"><strong>Fix →</strong> Log structured errors with document IDs, count failures per source, and surface a health signal in the ingestion status; distinguish parse failures from empty results.</p>
+  </article>
+
+  <article class="finding sev-high">
+    <div class="f-head"><span class="f-id">AI-06</span><h4>No token or cost accounting</h4><span class="sev high">High</span></div>
+    <p class="f-loc">entire LLM surface: usage metadata never read</p>
+    <p>The platform makes four classes of LLM calls (extraction, detection, synthesis, per-pair checks) and records none of their token usage. With O(n²) detection already in place, an unmonitored hourly cycle could quietly accrue significant cost — there is no budget alert, no per-source accounting, no dashboard.</p>
+    <p class="f-rec"><strong>Fix →</strong> Capture <code>usage_metadata</code> from every response into a lightweight counter/store; expose totals in the dashboard; set a soft daily budget that pauses background detection when exceeded.</p>
+  </article>
+
+  <article class="finding sev-high">
+    <div class="f-head"><span class="f-id">AI-07</span><h4>Embedding-model switch silently corrupts the store</h4><span class="sev high">High</span></div>
+    <p class="f-loc">storage/vector_store.py: OpenAI embeddings when key set and no custom base_url, else local all-MiniLM-L6-v2</p>
+    <p>The embedding backend is chosen implicitly from environment state. If the key is added, removed, or a custom base URL changes after data exists, new documents are embedded into a different vector space than existing ones — cosine similarities between old and new vectors become meaningless, and retrieval degrades without any error. There is no record in the collection of which model produced it.</p>
+    <p class="f-rec"><strong>Fix →</strong> Stamp the embedding model name into collection metadata on first creation; on startup, compare and refuse to mix (or trigger a re-embed migration); warn loudly in logs and UI when a switch is detected.</p>
+  </article>
+
+  <article class="finding sev-medium">
+    <div class="f-head"><span class="f-id">AI-08</span><h4>"Confidence" shown to users is mean similarity, not answer quality</h4><span class="sev medium">Medium</span></div>
+    <p class="f-loc">api/query_engine.py: confidence = mean similarity of top-k retrieved chunks</p>
+    <p>The confidence bar in Ask Knowledge reflects how closely the query matched stored embeddings — which says little about whether the synthesized answer is correct or complete. A confident-looking answer can be synthesized from weakly-related chunks; users will calibrate trust on a misleading signal.</p>
+    <p class="f-rec"><strong>Fix →</strong> Combine similarity with evidence coverage (did retrieved chunks actually contain decision text?) and retrieval count; label the metric honestly ("retrieval match") or add an LLM self-assessment of groundedness.</p>
+  </article>
+
+  <article class="finding sev-medium">
+    <div class="f-head"><span class="f-id">AI-09</span><h4>Thresholds are hard-coded with no evaluation harness</h4><span class="sev medium">Medium</span></div>
+    <p class="f-loc">config.py: contradiction threshold 0.7, detector confidence floor 0.6</p>
+    <p>The numbers that govern what counts as a contradiction — and therefore what alerts users — are constants with no recorded justification and no eval set to validate them. Any tuning is blind.</p>
+    <p class="f-rec"><strong>Fix →</strong> Build a small golden set (known contradictory / non-contradictory pairs), move thresholds to config with documented defaults, and measure precision/recall before changing them.</p>
+  </article>
+
+  <article class="finding sev-medium">
+    <div class="f-head"><span class="f-id">AI-10</span><h4>No prompt versioning or management</h4><span class="sev medium">Medium</span></div>
+    <p class="f-loc">decision_extractor.py, contradiction_detector.py, query_engine.py: prompts inline in code</p>
+    <p>Prompts are f-strings buried in three modules. There is no version tag, no change history, and no way to A/B an improved prompt — yet prompt changes are the most frequent quality lever an AI team pulls.</p>
+    <p class="f-rec"><strong>Fix →</strong> Centralize prompts in one module (or files) with explicit version constants; stamp the prompt version into extracted-decision metadata so outputs are traceable to the prompt that produced them.</p>
+  </article>
+
+  <article class="finding sev-medium">
+    <div class="f-head"><span class="f-id">AI-11</span><h4>Sequential batch extraction wastes wall-clock time</h4><span class="sev medium">Medium</span></div>
+    <p class="f-loc">processors/decision_extractor.py: documents processed one at a time</p>
+    <p>Each document in a sync batch waits for the previous document's LLM round-trip. A 20-document Google Drive sync serializes 20 latency windows; bounded concurrency would cut this several-fold at identical cost.</p>
+    <p class="f-rec"><strong>Fix →</strong> <code>asyncio.gather</code> with a semaphore (e.g., 4–6 concurrent), respecting provider rate limits.</p>
+  </article>
+
+  <article class="finding sev-medium">
+    <div class="f-head"><span class="f-id">AI-12</span><h4>Contradiction severity is a free-form LLM string</h4><span class="sev medium">Medium</span></div>
+    <p class="f-loc">detector/contradiction_detector.py: severity returned as unconstrained text</p>
+    <p>The detector asks the model for a severity and accepts any string; the UI then maps known values to colors and falls through for anything else. Drift in the model's vocabulary ("major" vs "high" vs "severe") silently breaks the visual encoding.</p>
+    <p class="f-rec"><strong>Fix →</strong> Constrain severity to an enum via structured output; validate and normalize on ingestion.</p>
+  </article>
+
+  <article class="finding sev-medium">
+    <div class="f-head"><span class="f-id">AI-13</span><h4>No feedback loop on answers</h4><span class="sev medium">Medium</span></div>
+    <p class="f-loc">frontend AskKnowledge ↔ api/query_engine.py: no 👍/👎 or correction capture</p>
+    <p>The system cannot learn which answers were wrong. For a knowledge product, user corrections are the highest-value training/eval signal available — both for retrieval tuning and for flagging stale or contradicted decisions.</p>
+    <p class="f-rec"><strong>Fix →</strong> Add thumbs up/down with optional correction text on answers; store alongside the query; use the negatives as the seed of the eval set (AI-09).</p>
+  </article>
+
+  <article class="finding sev-medium">
+    <div class="f-head"><span class="f-id">AI-14</span><h4>PII and retention unaddressed for ingested content</h4><span class="sev medium">Medium</span></div>
+    <p class="f-loc">all ingestors: raw Slack messages, docs, and transcripts embedded verbatim</p>
+    <p>Slack history and meeting transcripts routinely contain personal data, credentials pasted in haste, and HR-sensitive discussions. The platform stores and serves this verbatim with no redaction, no access differentiation (see SW-01), no retention policy, and no way to delete a single source's data short of wiping everything.</p>
+    <p class="f-rec"><strong>Fix →</strong> Add a redaction pass for obvious secrets (keys, tokens), per-source deletion endpoints, and a documented retention stance — before the tool ingests anything sensitive at scale.</p>
+  </article>
+
+  <article class="finding sev-low">
+    <div class="f-head"><span class="f-id">AI-15</span><h4>Degraded mode is invisible to users</h4><span class="sev low">Low</span></div>
+    <p class="f-loc">storage/vector_store.py + api/query_engine.py fallbacks</p>
+    <p>Running without an API key silently swaps to local embeddings and template answers. This graceful degradation is a real strength — but nothing in the UI indicates the system is in reduced mode, so users may trust weak answers without knowing why they're weak.</p>
+    <p class="f-rec"><strong>Fix →</strong> Expose the active model/embedding backend in the ingestion-status payload and show a banner when in local-fallback mode.</p>
+  </article>
+</section>
+
+<section id="s4">
+  <div class="sec-head"><span class="n">04</span><h2>Detailed Findings — UI/UX Engineering</h2></div>
+  <p class="sub-note">User flows, visual hierarchy, accessibility (WCAG), responsive design, loading/error states, onboarding, mobile, design system.</p>
+
+  <article class="finding sev-high">
+    <div class="f-head"><span class="f-id">UX-01</span><h4>Sidebar renders a page component as a navigation icon</h4><span class="sev high">High</span></div>
+    <p class="f-loc">frontend/src/App.tsx: navItems uses the imported Timeline page component where an icon was intended</p>
+    <p>The Timeline nav entry references the <em>page component</em> in the icon slot (no lucide <code>Timeline</code> icon is imported). React renders an entire page subtree into a 20×20 icon box — a visible glitch on every screen of the app, and a sign that nav rendering has no test or lint coverage.</p>
+    <p class="f-rec"><strong>Fix →</strong> Import an actual lucide icon (e.g., <code>CalendarClock</code> or <code>History</code>) and use it; add a type constraint so <code>icon</code> only accepts icon components.</p>
+  </article>
+
+  <article class="finding sev-high">
+    <div class="f-head"><span class="f-id">UX-02</span><h4>Contradiction action buttons do nothing</h4><span class="sev high">High</span></div>
+    <p class="f-loc">frontend/src/pages/Contradictions.tsx: "Mark Intentional" and "Dismiss" have no onClick handlers</p>
+    <p>The page's primary workflow — triaging contradictions — ends in buttons that render but never act. Worse, the backend resolve endpoint exists (SW-09), so this is a wiring gap, not a missing feature. Users who click and see nothing will conclude the product is broken.</p>
+    <p class="f-rec"><strong>Fix →</strong> Wire both buttons to <code>POST /api/contradictions/{id}/resolve</code> with typed actions; optimistically update the list; show a confirmation toast.</p>
+  </article>
+
+  <article class="finding sev-high">
+    <div class="f-head"><span class="f-id">UX-03</span><h4>Dashboard metrics are fabricated placeholders</h4><span class="sev high">High</span></div>
+    <p class="f-loc">frontend/src/pages/Dashboard.tsx: contradictions KPI hard-coded to &lt;p&gt;0&lt;/p>; Contradictions.tsx resolved count also hard-coded 0</p>
+    <p>The executive-facing page displays a contradiction count that is always zero regardless of reality. A dashboard that shows invented numbers is worse than no dashboard — it manufactures false reassurance about exactly the metric this product exists to surface.</p>
+    <p class="f-rec"><strong>Fix →</strong> Fetch real counts from the contradictions endpoint (and the stats endpoint); render "—" while unknown, never a fabricated 0.</p>
+  </article>
+
+  <article class="finding sev-high">
+    <div class="f-head"><span class="f-id">UX-04</span><h4>No responsive design — the app is desktop-only</h4><span class="sev high">High</span></div>
+    <p class="f-loc">frontend/src/App.tsx: fixed w-64 sidebar, flex min-h-screen, no breakpoints; no page uses responsive grids</p>
+    <p>The layout hard-codes a 256px sidebar and single-row content. On tablets and phones the sidebar consumes a third of the viewport, content overflows horizontally, and there is no hamburger/collapse path. A knowledge tool people would genuinely want on a phone — "what did we decide about X?" — is unusable there.</p>
+    <p class="f-rec"><strong>Fix →</strong> Collapse the sidebar behind a toggle below <code>lg</code>; convert card grids to <code>grid-cols-1 sm:grid-cols-2 xl:grid-cols-4</code>; test the three core flows at 390px width.</p>
+  </article>
+
+  <article class="finding sev-high">
+    <div class="f-head"><span class="f-id">UX-05</span><h4>Decisions list silently caps at 100</h4><span class="sev high">High</span></div>
+    <p class="f-loc">frontend/src/pages/Decisions.tsx: useDecisions(100, …) with client-side search over the fetched page only</p>
+    <p>The page fetches at most 100 decisions and filters them in the browser. Decision #101 onward is unsearchable and invisible — the product's core artifact disappears as it succeeds. Search that can't find known decisions destroys trust faster than any bug.</p>
+    <p class="f-rec"><strong>Fix →</strong> Server-side search and pagination (pairs with SW-10); show total counts so users know the corpus size.</p>
+  </article>
+
+  <article class="finding sev-medium">
+    <div class="f-head"><span class="f-id">UX-06</span><h4>Dead /settings link and no 404 route</h4><span class="sev medium">Medium</span></div>
+    <p class="f-loc">App.tsx: sidebar links to /settings which has no matching route; Routes has no catch-all</p>
+    <p>Clicking Settings renders a blank content area; any mistyped URL does the same. Both violate the most basic navigation contract: every visible destination resolves, and wrong turns say so.</p>
+    <p class="f-rec"><strong>Fix →</strong> Either build a minimal Settings page (API status, model info, thresholds) or remove the link; add a <code>*</code> route with a proper not-found state.</p>
+  </article>
+
+  <article class="finding sev-medium">
+    <div class="f-head"><span class="f-id">UX-07</span><h4>Timeline ordering is broken for month groups</h4><span class="sev medium">Medium</span></div>
+    <p class="f-loc">frontend/src/pages/Timeline.tsx: sort via new Date(key.replace('Q','-').replace(' ','-'))</p>
+    <p>Group keys like "January 2024" become "January-2024", which <code>Date</code> cannot parse — the comparator returns <code>NaN</code> and the timeline's chronological order is effectively undefined. For a page whose entire purpose is chronology, this is a foundational defect. Timeline entries are also not clickable, dead-ending the browse flow.</p>
+    <p class="f-rec"><strong>Fix →</strong> Sort on structured keys (year + month number) rather than date-parsing display strings; wrap each entry in a <code>Link</code> to <code>/decisions/:id</code>.</p>
+  </article>
+
+  <article class="finding sev-medium">
+    <div class="f-head"><span class="f-id">UX-08</span><h4>No data refresh after mutations</h4><span class="sev medium">Medium</span></div>
+    <p class="f-loc">hooks/useApi.ts: useContradictions.check() and useSources.sync() never refetch; Ingestion/Sources status fetched once</p>
+    <p>After triggering a source sync or a contradiction check, the UI shows the pre-action state indefinitely — the user must manually reload to learn the outcome. Ingestion status is fetched once on mount and goes stale within seconds of any background activity.</p>
+    <p class="f-rec"><strong>Fix →</strong> Refetch the affected resource when each mutation resolves; add light polling (5–10s) to status surfaces while an operation is in flight.</p>
+  </article>
+
+  <article class="finding sev-medium">
+    <div class="f-head"><span class="f-id">UX-09</span><h4>Browser alert() for sync feedback; inconsistent confirmations</h4><span class="sev medium">Medium</span></div>
+    <p class="f-loc">frontend/src/pages/Sources.tsx: alert() on sync; Sources also crashes on undefined status (status.replace without a guard)</p>
+    <p>Native <code>alert()</code> halts the tab and looks foreign inside a styled app; success paths elsewhere show nothing at all. The same file calls <code>.replace('_',' ')</code> on a possibly-undefined status, which throws and blanks the card.</p>
+    <p class="f-rec"><strong>Fix →</strong> Introduce one small toast component for all action feedback; guard or default status strings.</p>
+  </article>
+
+  <article class="finding sev-medium">
+    <div class="f-head"><span class="f-id">UX-10</span><h4>API hooks lack cleanup and typed contracts</h4><span class="sev medium">Medium</span></div>
+    <p class="f-loc">frontend/src/hooks/useApi.ts: 10 hand-rolled hooks, no AbortController, any-typed responses; api/client.ts mostly returns any</p>
+    <p>Fetches aren't aborted on unmount (stale setState races when navigating quickly), and the <code>any</code> return types disable TypeScript at exactly the boundary where it's most valuable. Every page re-implements loading/error bookkeeping that one typed query layer would absorb.</p>
+    <p class="f-rec"><strong>Fix →</strong> Add abort cleanup to each hook; generate/define response types and drop <code>any</code>; consider TanStack Query — caching, refetch-after-mutation, and polling would retire UX-08 wholesale.</p>
+  </article>
+
+  <article class="finding sev-medium">
+    <div class="f-head"><span class="f-id">UX-11</span><h4>Accessibility: unlabeled controls, no focus management, chart-only data</h4><span class="sev medium">Medium</span></div>
+    <p class="f-loc">all pages: search inputs labeled by placeholder only; no skip link; status conveyed by color alone in several badges; Recharts defaults for a11y</p>
+    <p>Search fields rely on placeholder text as their only label (it vanishes on input and is ignored by several screen readers); navigation has no skip-to-content link; some status encodings use color without text or icon redundancy; dashboard charts expose little to assistive tech. This lands well short of WCAG 2.1 AA.</p>
+    <p class="f-rec"><strong>Fix →</strong> Add real <code>&lt;label&gt;</code>s (visually hidden where needed), a skip link, <code>aria-live</code> on toast/status updates, and text alternatives for chart data (the source lists already show numbers — extend that pattern).</p>
+  </article>
+
+  <article class="finding sev-low">
+    <div class="f-head"><span class="f-id">UX-12</span><h4>No design-system layer — duplicated tokens and utilities</h4><span class="sev low">Low</span></div>
+    <p class="f-loc">Decisions.tsx &amp; DecisionDetail.tsx duplicate getStatusColor/getTypeColor; severity colors, badge styles, and card patterns repeated per page</p>
+    <p>Status→color maps exist twice and will drift; badge/card patterns are copy-pasted. The visual result is consistent <em>today</em> — credit to the author — but nothing enforces it. A change to the "active" color requires editing multiple files, and the severity palette (UX-03's cards tint whole backgrounds) is applied inconsistently.</p>
+    <p class="f-rec"><strong>Fix →</strong> Extract shared <code>StatusBadge</code>, <code>SeverityBadge</code>, and card components plus a token file; keep Tailwind classes but centralize the semantic color decisions.</p>
+  </article>
+
+  <article class="finding sev-low">
+    <div class="f-head"><span class="f-id">UX-13</span><h4>Hard-coded suggested questions and no onboarding</h4><span class="sev low">Low</span></div>
+    <p class="f-loc">frontend/src/pages/AskKnowledge.tsx: static suggestedQuestions array</p>
+    <p>Suggestions are a fixed array unrelated to what's actually in the store, and a first-time user lands on an empty dashboard with no guidance about connecting sources. The product's "aha" moment — asking a question and getting an institutional answer — is left to chance.</p>
+    <p class="f-rec"><strong>Fix →</strong> Derive suggestions from recent decisions/topics via the API; add a first-run checklist on the Dashboard (connect Slack → sync → ask your first question).</p>
+  </article>
+
+  <article class="finding sev-low">
+    <div class="f-head"><span class="f-id">UX-14</span><h4>No dark mode and default-only chart accessibility</h4><span class="sev low">Low</span></div>
+    <p class="f-loc">frontend styling: light-only Tailwind classes throughout</p>
+    <p>A dark theme is absent (acceptable as a v1 choice, but worth stating), and charts lean on Recharts defaults for keyboard/screen-reader support. Lower urgency than the interaction gaps above — the information hierarchy itself is genuinely good.</p>
+    <p class="f-rec"><strong>Fix →</strong> Defer dark mode until design tokens exist (UX-12); then it's a token swap rather than a rewrite.</p>
+  </article>
+</section>
+<section id="s5">
+  <div class="sec-head"><span class="n">05</span><h2>Severity Classification</h2></div>
+  <p class="sub-note">44 findings total. Severity = likelihood × blast radius, judged against a platform whose purpose is to be the trusted record of organizational decisions.</p>
+  <div class="tw"><table>
+    <thead><tr><th>ID</th><th>Domain</th><th>Finding</th><th>Severity</th></tr></thead>
+    <tbody>
+      <tr><td class="fid">SW-01</td><td>Software</td><td>No authentication; wildcard CORS with credentials; 0.0.0.0 bind; unprotected DELETE</td><td><span class="sev critical">Critical</span></td></tr>
+      <tr><td class="fid">AI-01</td><td>AI</td><td>O(n²) sequential LLM contradiction checks, no pre-filter, no cross-run cache</td><td><span class="sev critical">Critical</span></td></tr>
+      <tr><td class="fid">SW-02</td><td>Software</td><td>Contradictions, ingestion status, watermarks, processed markers in memory only</td><td><span class="sev high">High</span></td></tr>
+      <tr><td class="fid">SW-03</td><td>Software</td><td>google_docs_folder_ids never populated from env — Docs pipeline unconfigurable</td><td><span class="sev high">High</span></td></tr>
+      <tr><td class="fid">SW-04</td><td>Software</td><td>Blocking sync Google API calls inside async event loop</td><td><span class="sev high">High</span></td></tr>
+      <tr><td class="fid">SW-05</td><td>Software</td><td>Continuous agent wires Slack only; Docs + transcripts never run autonomously</td><td><span class="sev high">High</span></td></tr>
+      <tr><td class="fid">SW-06</td><td>Software</td><td>Decision context extracted but never persisted; API returns ""</td><td><span class="sev high">High</span></td></tr>
+      <tr><td class="fid">SW-07</td><td>Software</td><td>Timeline/stats endpoints fetch 1,000–10,000 records per request then filter in Python</td><td><span class="sev high">High</span></td></tr>
+      <tr><td class="fid">AI-02</td><td>AI</td><td>Brace-slicing JSON parse; PydanticOutputParser imported but unused</td><td><span class="sev high">High</span></td></tr>
+      <tr><td class="fid">AI-03</td><td>AI</td><td>No chunking — whole documents sent to the LLM</td><td><span class="sev high">High</span></td></tr>
+      <tr><td class="fid">AI-04</td><td>AI</td><td>No retry/backoff/timeout on any LLM call</td><td><span class="sev high">High</span></td></tr>
+      <tr><td class="fid">AI-05</td><td>AI</td><td>Extraction exceptions swallowed → silent zero results</td><td><span class="sev high">High</span></td></tr>
+      <tr><td class="fid">AI-06</td><td>AI</td><td>No token/cost tracking anywhere</td><td><span class="sev high">High</span></td></tr>
+      <tr><td class="fid">AI-07</td><td>AI</td><td>Implicit embedding-model switch silently corrupts vector similarity</td><td><span class="sev high">High</span></td></tr>
+      <tr><td class="fid">UX-01</td><td>UI/UX</td><td>Nav renders Timeline page component as a 20px icon</td><td><span class="sev high">High</span></td></tr>
+      <tr><td class="fid">UX-02</td><td>UI/UX</td><td>Contradiction triage buttons have no handlers</td><td><span class="sev high">High</span></td></tr>
+      <tr><td class="fid">UX-03</td><td>UI/UX</td><td>Dashboard contradiction count hard-coded 0; resolved count hard-coded 0</td><td><span class="sev high">High</span></td></tr>
+      <tr><td class="fid">UX-04</td><td>UI/UX</td><td>No responsive layout; fixed sidebar; unusable below ~1024px</td><td><span class="sev high">High</span></td></tr>
+      <tr><td class="fid">UX-05</td><td>UI/UX</td><td>Decisions list capped at 100 with client-side-only search</td><td><span class="sev high">High</span></td></tr>
+      <tr><td class="fid">SW-08</td><td>Software</td><td>Comma-joined metadata flattening corrupts values containing commas</td><td><span class="sev medium">Medium</span></td></tr>
+      <tr><td class="fid">SW-09</td><td>Software</td><td>Resolve endpoint accepts untyped dict; resolution not persisted</td><td><span class="sev medium">Medium</span></td></tr>
+      <tr><td class="fid">SW-10</td><td>Software</td><td>list_decisions fetch-limit×2 then filter — broken pagination</td><td><span class="sev medium">Medium</span></td></tr>
+      <tr><td class="fid">SW-11</td><td>Software</td><td>Slack: unpaged channel list, 100-message first-run cap, realtime stub</td><td><span class="sev medium">Medium</span></td></tr>
+      <tr><td class="fid">SW-12</td><td>Software</td><td>.docx transcripts detected but never parsed; poll loop lacks stop flag</td><td><span class="sev medium">Medium</span></td></tr>
+      <tr><td class="fid">SW-13</td><td>Software</td><td>No Dockerfile/CI/.env.example; unbounded agent.log; deprecated utcnow</td><td><span class="sev medium">Medium</span></td></tr>
+      <tr><td class="fid">SW-14</td><td>Software</td><td>No tests for API/extractor/detector/ingestors; tests hit the real ./chroma_db</td><td><span class="sev medium">Medium</span></td></tr>
+      <tr><td class="fid">AI-08</td><td>AI</td><td>Confidence = mean similarity, a weak proxy presented as answer quality</td><td><span class="sev medium">Medium</span></td></tr>
+      <tr><td class="fid">AI-09</td><td>AI</td><td>0.7/0.6 thresholds hard-coded, no evaluation harness</td><td><span class="sev medium">Medium</span></td></tr>
+      <tr><td class="fid">AI-10</td><td>AI</td><td>Prompts inline, unversioned, untraceable</td><td><span class="sev medium">Medium</span></td></tr>
+      <tr><td class="fid">AI-11</td><td>AI</td><td>Sequential batch extraction</td><td><span class="sev medium">Medium</span></td></tr>
+      <tr><td class="fid">AI-12</td><td>AI</td><td>Contradiction severity is free-form LLM text</td><td><span class="sev medium">Medium</span></td></tr>
+      <tr><td class="fid">AI-13</td><td>AI</td><td>No user-feedback loop on answers</td><td><span class="sev medium">Medium</span></td></tr>
+      <tr><td class="fid">AI-14</td><td>AI</td><td>No PII/secret redaction, retention policy, or per-source deletion</td><td><span class="sev medium">Medium</span></td></tr>
+      <tr><td class="fid">UX-06</td><td>UI/UX</td><td>Dead /settings link; no 404 route</td><td><span class="sev medium">Medium</span></td></tr>
+      <tr><td class="fid">UX-07</td><td>UI/UX</td><td>Timeline month groups sorted by Invalid Date; entries not clickable</td><td><span class="sev medium">Medium</span></td></tr>
+      <tr><td class="fid">UX-08</td><td>UI/UX</td><td>No refetch after sync/check mutations; status pages never poll</td><td><span class="sev medium">Medium</span></td></tr>
+      <tr><td class="fid">UX-09</td><td>UI/UX</td><td>alert() for feedback; unguarded status.replace crash</td><td><span class="sev medium">Medium</span></td></tr>
+      <tr><td class="fid">UX-10</td><td>UI/UX</td><td>Hooks lack abort cleanup; any-typed API layer</td><td><span class="sev medium">Medium</span></td></tr>
+      <tr><td class="fid">UX-11</td><td>UI/UX</td><td>Unlabeled inputs, no skip link, color-only status — below WCAG 2.1 AA</td><td><span class="sev medium">Medium</span></td></tr>
+      <tr><td class="fid">SW-15</td><td>Software</td><td>No rate limiting on LLM-triggering endpoints</td><td><span class="sev low">Low</span></td></tr>
+      <tr><td class="fid">AI-15</td><td>AI</td><td>Local-fallback degraded mode invisible to users</td><td><span class="sev low">Low</span></td></tr>
+      <tr><td class="fid">UX-12</td><td>UI/UX</td><td>Duplicated status-color utilities; no shared component/token layer</td><td><span class="sev low">Low</span></td></tr>
+      <tr><td class="fid">UX-13</td><td>UI/UX</td><td>Hard-coded suggested questions; no first-run onboarding</td><td><span class="sev low">Low</span></td></tr>
+      <tr><td class="fid">UX-14</td><td>UI/UX</td><td>No dark mode; chart accessibility default-only</td><td><span class="sev low">Low</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="s6">
+  <div class="sec-head"><span class="n">06</span><h2>Impact Analysis</h2></div>
+  <p class="sub-note">Findings grouped by the failure they cause — because the argument for fixing them is the failure, not the finding.</p>
+
+  <h3>1 · Data integrity &amp; trust — the product's core promise</h3>
+  <p>The platform's value is being <em>the</em> reliable record of what was decided and why. Several defects compound to undermine exactly that: context is extracted but never stored (SW-06), so answers lose their reasoning; comma-flattened metadata corrupts participant lists and figures on round-trip (SW-08); contradiction resolutions are never persisted (SW-02, SW-09), so triage work evaporates on restart; and an unnoticed embedding-model switch silently degrades retrieval quality across the whole store (AI-07). <strong>Impact:</strong> users will encounter answers they can't verify, contradictions they already resolved, and decisions missing their explanation — each occurrence quietly eroding the confidence a knowledge system must earn. These are cheap to fix relative to the trust they protect.</p>
+
+  <h3>2 · Security exposure — existential for a knowledge repository</h3>
+  <p>A system that ingests Slack, docs, and meeting transcripts concentrates an organization's most sensitive material in one queryable place — then exposes it with no authentication, wildcard CORS with credentials, an all-interfaces bind, and an unauthenticated endpoint that deletes everything (SW-01). <strong>Impact:</strong> this is not a hardening item; one drive-by request from any page on the network can exfiltrate the entire knowledge base or wipe it. Nothing else on this list matters if this isn't fixed first — a leaked knowledge base doesn't just lose data, it loses the organization's willingness to ever feed the system again.</p>
+
+  <h3>3 · Cost &amp; scalability — the quadratic cliff</h3>
+  <p>Contradiction detection's pairwise LLM design (AI-01) is the dominant cost driver and will be the first thing to break as adoption succeeds: ~500k sequential calls per cycle at 1,000 decisions, with no token accounting to notice the bill (AI-06) and no concurrency to finish in time. Fetch-then-filter endpoints (SW-07, SW-10) and the 100-decision UI cap (UX-05) mean the product visibly stops scaling at roughly the same corpus size. <strong>Impact:</strong> without the similarity pre-filter + pair cache, the hourly detection loop becomes days long and budget-breaking within months of healthy ingestion; meanwhile users hit "search can't find decisions that exist" at the exact moment the tool is proving valuable.</p>
+
+  <h3>4 · Operational durability — restarts as data-loss events</h3>
+  <p>Memory-only state (SW-02) means every deploy, crash, or reboot erases the Contradictions page, resets ingestion watermarks, and re-triggers paid reprocessing. Blocking I/O in the event loop (SW-04) and swallowed extraction failures (AI-05) make partial outages look like success. The absence of CI, a container, and an env template (SW-13) means each environment is hand-built and drift-prone. <strong>Impact:</strong> the platform cannot be operated by anyone but its author, and failures present as silence — the worst failure mode for a system whose job is institutional memory.</p>
+
+  <h3>5 · User experience — dead ends at the moments of highest intent</h3>
+  <p>The most damaging UX defects sit precisely where user intent peaks: triaging a flagged contradiction (buttons do nothing, UX-02), checking the health of the knowledge base (a fabricated 0, UX-03), asking a question on a phone (no responsive layout, UX-04), and searching for a known decision (invisible past 100, UX-05). The app's foundations — skeletons, empty states, error states — are genuinely good, which makes the dead controls read as broken rather than unfinished. <strong>Impact:</strong> first impressions collapse at interactive moments; users who hit one dead button are unlikely to return to ask their next question.</p>
+
+  <h3>6 · AI quality &amp; governance — unmeasurable and untunable</h3>
+  <p>The AI layer currently cannot answer "how well is this working?": no eval set (AI-09), no feedback capture (AI-13), no token accounting (AI-06), no prompt versions (AI-10), swallowed errors (AI-05), and a confidence metric that measures the wrong thing (AI-08). Combined with unaddressed PII and no per-source deletion (AI-14), this blocks any responsible rollout beyond a pilot team. <strong>Impact:</strong> every model, threshold, or prompt change is a guess; and compliance conversations (what's stored, whose data, how to remove it) end without answers.</p>
+</section>
+
+<section id="s7">
+  <div class="sec-head"><span class="n">07</span><h2>Prioritized Recommendations</h2></div>
+  <p class="sub-note">Five phases, ordered so each unlocks the next. Phases 1–3 ≈ five focused weeks; 4–5 run alongside product iteration.</p>
+
+  <div class="phase">
+    <div><span class="ph">Phase 1 · Secure</span><p class="goal">Goal: safe to expose beyond localhost</p></div>
+    <ol>
+      <li><strong>Authentication + CORS lockdown</strong> — API-key dependency on all routes; origins restricted to the real frontend; bind behind a reverse proxy. <span class="fid">SW-01</span></li>
+      <li><strong>Rate-limit the LLM-triggering endpoints</strong> (query, sync, contradiction check). <span class="fid">SW-15</span></li>
+      <li><strong>Gate the DELETE endpoint</strong> behind confirmation and an admin key; consider soft-delete. <span class="fid">SW-01</span></li>
+      <li><strong>Redact obvious secrets on ingest</strong> and add per-source deletion. <span class="fid">AI-14</span></li>
+    </ol>
+  </div>
+
+  <div class="phase">
+    <div><span class="ph">Phase 2 · Stabilize</span><p class="goal">Goal: restarts stop losing data; failures stop looking like success</p></div>
+    <ol>
+      <li><strong>Persist operational state</strong> — contradictions + resolutions into Chroma/SQLite; watermarks and processed markers alongside. <span class="fid">SW-02</span></li>
+      <li><strong>Store decision context</strong> in metadata and serve it; re-ingestion backfills for free. <span class="fid">SW-06</span></li>
+      <li><strong>Structured output for extraction</strong> (structured-output API or the already-imported parser) with retries/backoff and explicit failure logging. <span class="fid">AI-02, AI-04, AI-05</span></li>
+      <li><strong>Move blocking Google calls off the event loop</strong> (<code>asyncio.to_thread</code>). <span class="fid">SW-04</span></li>
+      <li><strong>Embedding-model stamp + startup mismatch check</strong> to protect the vector store. <span class="fid">AI-07</span></li>
+      <li><strong>JSON-serialize metadata</strong> instead of comma-joining. <span class="fid">SW-08</span></li>
+    </ol>
+  </div>
+
+  <div class="phase">
+    <div><span class="ph">Phase 3 · Scale the AI core</span><p class="goal">Goal: detection survives corpus growth; costs are visible</p></div>
+    <ol>
+      <li><strong>Rebuild contradiction detection</strong> — similarity pre-filter, persistent checked-pair cache, incremental (new-vs-corpus) comparison, bounded concurrency. <span class="fid">AI-01</span></li>
+      <li><strong>Token/cost accounting</strong> on every LLM call with a dashboard surface and a daily budget circuit-breaker. <span class="fid">AI-06</span></li>
+      <li><strong>Chunking for long documents</strong> with overlap and ID-based dedupe. <span class="fid">AI-03</span></li>
+      <li><strong>Store-level filtering + real pagination</strong> in list/timeline/stats. <span class="fid">SW-07, SW-10</span></li>
+      <li><strong>Golden-set eval harness</strong> for extraction and detection; move thresholds to config with measured defaults. <span class="fid">AI-09</span></li>
+      <li><strong>Concurrent batch extraction</strong> behind a semaphore. <span class="fid">AI-11</span></li>
+    </ol>
+  </div>
+
+  <div class="phase">
+    <div><span class="ph">Phase 4 · Complete the product surface</span><p class="goal">Goal: every visible control works on every screen size</p></div>
+    <ol>
+      <li><strong>Wire contradiction triage</strong> — typed resolve actions, handlers, optimistic UI, toasts. <span class="fid">UX-02, SW-09</span></li>
+      <li><strong>Real dashboard metrics</strong> (contradictions open/resolved from the API, never literals). <span class="fid">UX-03</span></li>
+      <li><strong>Responsive layout</strong> — collapsible sidebar, fluid grids, 390px-verified flows. <span class="fid">UX-04</span></li>
+      <li><strong>Server-side search + pagination UI</strong> for decisions. <span class="fid">UX-05</span></li>
+      <li><strong>Query-layer upgrade</strong> — abort cleanup, typed responses, refetch-after-mutation, status polling (TanStack Query recommended). <span class="fid">UX-08, UX-10</span></li>
+      <li><strong>Fix navigation defects</strong> — Timeline icon, 404 route, Settings page or link removal, clickable timeline entries with correct sorting. <span class="fid">UX-01, UX-06, UX-07</span></li>
+      <li><strong>Accessibility pass</strong> — labels, skip link, aria-live feedback, text alternatives for charts. <span class="fid">UX-11</span></li>
+    </ol>
+  </div>
+
+  <div class="phase">
+    <div><span class="ph">Phase 5 · Operational maturity</span><p class="goal">Goal: anyone can run, test, and improve it</p></div>
+    <ol>
+      <li><strong>Deployment kit</strong> — backend lockfile, .env.example (including GOOGLE_DOCS_FOLDER_IDS, fixing SW-03), Dockerfile, CI running pytest + tsc + oxlint. <span class="fid">SW-13, SW-03</span></li>
+      <li><strong>Wire Docs + transcript ingestion into the agent</strong>; add a .docx parser; remove or implement the realtime stub. <span class="fid">SW-05, SW-12, SW-11</span></li>
+      <li><strong>Test suite expansion</strong> against a temp store: parser edge cases, detector logic, API routes. <span class="fid">SW-14</span></li>
+      <li><strong>Prompt management</strong> — central module, versions stamped into metadata. <span class="fid">AI-10</span></li>
+      <li><strong>Feedback loop</strong> — 👍/👎 + corrections on answers feeding the eval set. <span class="fid">AI-13</span></li>
+      <li><strong>Design-token + shared-component layer</strong>, then dark mode and onboarding. <span class="fid">UX-12, UX-13, UX-14</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="s8">
+  <div class="sec-head"><span class="n">08</span><h2>Quick Wins</h2></div>
+  <p class="sub-note">High signal, low effort — each under roughly half a day and independently valuable.</p>
+  <div class="qw">
+    <p class="win"><span class="t"><b>Real contradiction counts on the Dashboard</b><span class="effort">~1 hour</span></span><p>Replace the hard-coded <code>0</code> with a fetch from the contradictions endpoint; render "—" while loading. Instantly removes the most misleading number in the product. <code>UX-03</code></p></p>
+    <p class="win"><span class="t"><b>Fix the Timeline nav icon</b><span class="effort">~15 min</span></span><p>Import a lucide icon (e.g., <code>History</code>) in <code>App.tsx</code> and swap it into <code>navItems</code>. One-line fix for a bug visible on every screen. <code>UX-01</code></p></p>
+    <p class="win"><span class="t"><b>Wire the two dead buttons</b><span class="effort">~2 hours</span></span><p>POST typed actions to the existing resolve endpoint from "Mark Intentional" / "Dismiss"; add a toast. The backend already exists. <code>UX-02</code></p></p>
+    <p class="win"><span class="t"><b>Refetch after mutations</b><span class="effort">~2 hours</span></span><p>Call the existing <code>refetch()</code> when <code>check()</code>/<code>sync()</code> resolve. Sync actions immediately stop feeling broken. <code>UX-08</code></p></p>
+    <p class="win"><span class="t"><b>Store decision context</b><span class="effort">~1 hour</span></span><p>Add <code>context</code> to the stored metadata dict and return it from <code>get_decision</code>. Deterministic IDs mean re-ingestion backfills history. <code>SW-06</code></p></p>
+    <p class="win"><span class="t"><b>Read GOOGLE_DOCS_FOLDER_IDS from env</b><span class="effort">~30 min</span></span><p>Parse it in <code>from_env()</code>; the Docs pipeline becomes deployable via configuration. <code>SW-03</code></p></p>
+    <p class="win"><span class="t"><b>Guard + replace alert()</b><span class="effort">~1 hour</span></span><p>Default <code>status</code> to <code>"unknown"</code> before <code>.replace()</code> in Sources; swap <code>alert()</code> for an inline toast. Kills a crash and a UX wart at once. <code>UX-09</code></p></p>
+    <p class="win"><span class="t"><b>Label search inputs + add a 404 route</b><span class="effort">~1 hour</span></span><p>Visually-hidden <code>&lt;label&gt;</code>s on the search fields and a catch-all <code>*</code> route. Two contracts restored cheaply. <code>UX-11, UX-06</code></p></p>
+    <p class="win"><span class="t"><b>CORS origin pin</b><span class="effort">~30 min</span></span><p>Replace <code>["*"]</code> with the actual frontend origin while auth is being built — shrinks the attack surface today. <code>SW-01</code></p></p>
+    <p class="win"><span class="t"><b>Point tests at a temp Chroma dir</b><span class="effort">~30 min</span></span><p>One fixture change stops tests mutating the developer's live knowledge base. <code>SW-14</code></p></p>
+  </div>
+</section>
+
+<footer class="foot">
+  <span>Whybase — Platform Audit</span>
+  <span>44 findings · 2 critical · 17 high · 20 medium · 5 low</span>
+  <span>15 August 2026</span>
+</footer>
+
+</main>
+</body>
+</html>

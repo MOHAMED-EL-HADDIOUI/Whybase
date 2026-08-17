@@ -1,4 +1,4 @@
-"""Query script for interacting with the Institutional Knowledge Agent."""
+"""Query CLI for interacting with Whybase — the institutional knowledge agent."""
 
 import asyncio
 import sys
@@ -42,7 +42,7 @@ def print_decision(decision: dict, index: int = None):
 async def interactive_query():
     """Run an interactive query session."""
     print("\n" + "="*60)
-    print("INSTITUTIONAL KNOWLEDGE AGENT - Query Interface")
+    print("WHYBASE - Knowledge Query Interface")
     print("="*60)
     print("\nCommands:")
     print("  - Type your question and press Enter to query")

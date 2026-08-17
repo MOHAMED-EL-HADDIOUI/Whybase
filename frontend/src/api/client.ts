@@ -1,110 +1,236 @@
-// API client for Institutional Knowledge Agent backend
+// API client for the Whybase backend.
+// All functions are fully typed against the response shapes in api_server.py.
+
+import type {
+  Contradiction,
+  ContradictionListResponse,
+  Decision,
+  DecisionCreate,
+  DecisionListResponse,
+  FeedbackItem,
+  FeedbackRequest,
+  IngestionStatus,
+  KnowledgeGap,
+  KnowledgeStats,
+  QueryResult,
+  ResolveAction,
+  SourceStatus,
+  SystemStatus,
+} from '../types';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+// Optional bearer token — required by the backend for write endpoints when
+// API_KEY is set (SW-01). Vite inlines VITE_* at build time.
+const API_KEY: string | undefined = import.meta.env.VITE_API_KEY;
 
 async function fetchAPI<T>(endpoint: string, options?: RequestInit): Promise<T> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(options?.headers as Record<string, string> | undefined),
+  };
+  if (API_KEY) headers.Authorization = `Bearer ${API_KEY}`;
+
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options?.headers,
-    },
+    headers,
   });
-  
+
   if (!response.ok) {
-    const error = await response.json().catch(() => ({ detail: 'Request failed' }));
-    throw new Error(error.detail || `HTTP ${response.status}`);
+    const error = await response
+      .json()
+      .catch(() => ({ detail: `HTTP ${response.status}` }));
+    const detail =
+      typeof error.detail === 'string'
+        ? error.detail
+        : JSON.stringify(error.detail);
+    throw new Error(detail || `HTTP ${response.status}`);
   }
-  
+
   return response.json();
 }
 
-// Statistics API
-export async function getStatistics() {
-  return fetchAPI<{ total_decisions: number; by_type: Record<string, number>; by_status: Record<string, number>; by_source: Record<string, number> }>('/api/statistics');
+// --------------------------------------------------------------- Health --
+
+export async function healthCheck(): Promise<{
+  status: string;
+  decisions_count: number;
+}> {
+  return fetchAPI('/health');
 }
 
-// Decisions API
-export async function getDecisions(limit = 50, decisionType?: string, status?: string) {
-  const params = new URLSearchParams({ limit: limit.toString() });
-  if (decisionType) params.append('decision_type', decisionType);
-  if (status) params.append('status', status);
-  return fetchAPI<{ decisions: any[]; total: number }>(`/api/decisions?${params}`);
+// --------------------------------------------------------------- System --
+
+export async function getSystemStatus(): Promise<SystemStatus> {
+  return fetchAPI('/api/system');
 }
 
-export async function getDecision(id: string) {
-  return fetchAPI<any>(`/api/decisions/${id}`);
+// ----------------------------------------------------------- Statistics --
+
+export async function getStatistics(): Promise<KnowledgeStats> {
+  return fetchAPI('/api/statistics');
 }
 
-export async function getRelatedDecisions(id: string, limit = 5) {
-  return fetchAPI<{ related: any[]; total: number }>(`/api/decisions/${id}/related?limit=${limit}`);
+// ------------------------------------------------------------- Decisions --
+
+export interface DecisionListParams {
+  limit?: number;
+  offset?: number;
+  decisionType?: string;
+  status?: string;
+  sourceType?: string;
+  search?: string;
 }
 
-export async function getDecisionTimeline(id: string) {
-  return fetchAPI<{ timeline: any[]; total: number }>(`/api/decisions/${id}/timeline`);
+export async function getDecisions(
+  params: DecisionListParams = {}
+): Promise<DecisionListResponse> {
+  const qs = new URLSearchParams();
+  if (params.limit !== undefined) qs.set('limit', String(params.limit));
+  if (params.offset !== undefined) qs.set('offset', String(params.offset));
+  if (params.decisionType) qs.set('decision_type', params.decisionType);
+  if (params.status) qs.set('status', params.status);
+  if (params.sourceType) qs.set('source_type', params.sourceType);
+  if (params.search) qs.set('search', params.search);
+  const suffix = qs.toString() ? `?${qs}` : '';
+  return fetchAPI(`/api/decisions${suffix}`);
 }
 
-export async function addDecision(decision: any) {
-  return fetchAPI<{ status: string; id: string }>('/api/decisions', {
+export async function getDecision(id: string): Promise<Decision> {
+  return fetchAPI(`/api/decisions/${encodeURIComponent(id)}`);
+}
+
+export async function getRelatedDecisions(
+  id: string,
+  limit = 5
+): Promise<{ related: Decision[]; total: number }> {
+  return fetchAPI(`/api/decisions/${encodeURIComponent(id)}/related?limit=${limit}`);
+}
+
+export async function getDecisionTimeline(
+  id: string
+): Promise<{ timeline: Array<{ id: string; created_at: string } & Partial<Decision>>; total: number }> {
+  return fetchAPI(`/api/decisions/${encodeURIComponent(id)}/timeline`);
+}
+
+export async function addDecision(
+  decision: DecisionCreate
+): Promise<{ status: string; id: string }> {
+  return fetchAPI('/api/decisions', {
     method: 'POST',
     body: JSON.stringify(decision),
   });
 }
 
-export async function deleteDecision(id: string) {
-  return fetchAPI<{ status: string; id: string }>(`/api/decisions/${id}`, {
+export async function deleteDecision(
+  id: string
+): Promise<{ status: string; id: string }> {
+  return fetchAPI(`/api/decisions/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
 }
 
-// Query API
-export async function queryKnowledge(question: string, nResults = 10) {
-  return fetchAPI<any>('/api/query', {
+export async function deleteDecisionsBySourceType(
+  sourceType: string
+): Promise<{
+  status: string;
+  source_type: string;
+  deleted: number;
+  contradictions_pruned: number;
+}> {
+  return fetchAPI(
+    `/api/decisions/source-type/${encodeURIComponent(sourceType)}`,
+    { method: 'DELETE' }
+  );
+}
+
+// ---------------------------------------------------------------- Query --
+
+export async function queryKnowledge(
+  question: string,
+  nResults = 10
+): Promise<QueryResult> {
+  return fetchAPI('/api/query', {
     method: 'POST',
     body: JSON.stringify({ question, n_results: nResults }),
   });
 }
 
-// Contradictions API
-export async function getContradictions() {
-  return fetchAPI<{ contradictions: any[]; total: number }>('/api/contradictions');
+// -------------------------------------------------------- Contradictions --
+
+export async function getContradictions(
+  resolved = false
+): Promise<ContradictionListResponse> {
+  const suffix = resolved ? '?resolved=true' : '';
+  return fetchAPI(`/api/contradictions${suffix}`);
 }
 
-export async function checkContradictions() {
-  return fetchAPI<{ status: string }>('/api/contradictions/check', {
+export async function getContradiction(id: string): Promise<Contradiction> {
+  return fetchAPI(`/api/contradictions/${encodeURIComponent(id)}`);
+}
+
+export async function checkContradictions(): Promise<{ status: string }> {
+  return fetchAPI('/api/contradictions/check', { method: 'POST' });
+}
+
+export async function resolveContradiction(
+  id: string,
+  action: ResolveAction,
+  notes = ''
+): Promise<{ status: string; id: string; action: string }> {
+  return fetchAPI(`/api/contradictions/${encodeURIComponent(id)}/resolve`, {
     method: 'POST',
+    body: JSON.stringify({ action, notes }),
   });
 }
 
-export async function resolveContradiction(id: string, action: string) {
-  return fetchAPI<{ status: string }>(`/api/contradictions/${id}/resolve`, {
+// ------------------------------------------------------------- Feedback --
+
+export async function submitFeedback(
+  feedback: FeedbackRequest
+): Promise<{ status: string; rating: number }> {
+  return fetchAPI('/api/feedback', {
     method: 'POST',
-    body: JSON.stringify({ action }),
+    body: JSON.stringify(feedback),
   });
 }
 
-// Sources API
-export async function getSources() {
-  return fetchAPI<{ sources: any[] }>('/api/sources');
+export async function listFeedback(
+  limit = 200
+): Promise<{ feedback: FeedbackItem[]; total: number }> {
+  return fetchAPI(`/api/feedback?limit=${limit}`);
 }
 
-export async function syncSource(sourceName: string) {
-  return fetchAPI<{ status: string }>(`/api/sources/${sourceName}/sync`, {
-    method: 'POST',
-  });
+// -------------------------------------------------------------- Sources --
+
+export async function getSources(): Promise<{ sources: SourceStatus[] }> {
+  return fetchAPI('/api/sources');
 }
 
-// Ingestion API
-export async function getIngestionStatus() {
-  return fetchAPI<{ running: boolean; last_run: number | null; last_success: number | null; items_processed: number; errors: string[] }>('/api/ingestion/status');
+export async function syncSource(
+  sourceName: string,
+  fullReindex = false
+): Promise<{ status: string }> {
+  return fetchAPI(
+    `/api/sources/${encodeURIComponent(sourceName)}/sync`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ full_reindex: fullReindex }),
+    }
+  );
 }
 
-// Knowledge Gaps API
-export async function getKnowledgeGaps() {
-  return fetchAPI<{ gaps: any[]; total: number }>('/api/knowledge-gaps');
+// ------------------------------------------------------------- Ingestion --
+
+export async function getIngestionStatus(): Promise<IngestionStatus> {
+  return fetchAPI('/api/ingestion/status');
 }
 
-// Health check
-export async function healthCheck() {
-  return fetchAPI<{ status: string; decisions_count: number }>('/health');
+// --------------------------------------------------------- Knowledge gaps --
+
+export async function getKnowledgeGaps(): Promise<{
+  gaps: KnowledgeGap[];
+  total: number;
+  decisions_scanned: number;
+}> {
+  return fetchAPI('/api/knowledge-gaps');
 }

@@ -2,8 +2,13 @@
 
 from pydantic import BaseModel, Field
 from typing import Optional, List
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
+
+
+def _utcnow() -> datetime:
+    """Timezone-aware UTC now (datetime.utcnow is deprecated — SW-13)."""
+    return datetime.now(timezone.utc)
 
 
 class DecisionType(str, Enum):
@@ -52,7 +57,7 @@ class Decision(BaseModel):
     stakeholders: List[str] = Field(default_factory=list, description="People affected by the decision")
     
     # Timing
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utcnow)
     decision_date: Optional[datetime] = Field(None, description="When the decision was made")
     
     # Source information
@@ -68,7 +73,10 @@ class Decision(BaseModel):
     # Relationships
     related_decision_ids: List[str] = Field(default_factory=list, description="IDs of related decisions")
     supersedes: Optional[str] = Field(None, description="ID of decision this one replaces")
-    
+
+    # Provenance (AI-10): which prompt template version produced this decision
+    prompt_version: Optional[str] = Field(None, description="Prompt template version used for extraction")
+
     # Embedding for semantic search
     embedding: Optional[List[float]] = Field(None, description="Vector embedding for semantic search")
     
@@ -91,27 +99,46 @@ class Decision(BaseModel):
         }
 
 
+class ContradictionSeverity(str, Enum):
+    """Severity of a detected contradiction (AI-12: typed, not free-form)."""
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    CRITICAL = "critical"
+
+    @classmethod
+    def coerce(cls, value: object) -> "ContradictionSeverity":
+        """Parse an LLM-supplied severity string, defaulting to MEDIUM."""
+        try:
+            return cls(str(value).strip().lower())
+        except (ValueError, AttributeError):
+            return cls.MEDIUM
+
+
 class Contradiction(BaseModel):
     """Represents a contradiction between two decisions."""
-    
+
     id: str = Field(..., description="Unique identifier for the contradiction")
     decision_1_id: str = Field(..., description="ID of the first decision")
     decision_2_id: str = Field(..., description="ID of the second decision")
-    
+
     # Description of the conflict
     conflict_description: str = Field(..., description="Description of how these decisions conflict")
     conflict_type: str = Field(..., description="Type of conflict (e.g., 'direct_contradiction', 'partial_overlap')")
-    
-    # Severity
-    severity: str = Field(default="medium", description="Severity of the contradiction (low/medium/high/critical)")
-    
+
+    # Severity (AI-12: typed enum with coercion for LLM output)
+    severity: ContradictionSeverity = Field(default=ContradictionSeverity.MEDIUM)
+
     # Detection metadata
-    detected_at: datetime = Field(default_factory=datetime.utcnow)
+    detected_at: datetime = Field(default_factory=_utcnow)
     confidence_score: float = Field(..., ge=0.0, le=1.0, description="Confidence in contradiction detection")
-    
+
     # Resolution
     resolved: bool = Field(default=False)
     resolution_notes: Optional[str] = Field(None, description="Notes on how the contradiction was resolved")
+
+    # Provenance (AI-10)
+    prompt_version: Optional[str] = Field(None, description="Prompt template version used for detection")
 
 
 class Document(BaseModel):
@@ -121,8 +148,8 @@ class Document(BaseModel):
     content: str = Field(..., description="Full text content of the document")
     source_type: SourceType
     metadata: dict = Field(default_factory=dict, description="Additional metadata about the document")
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utcnow)
+    updated_at: datetime = Field(default_factory=_utcnow)
     
     # Processing status
     processed: bool = Field(default=False)

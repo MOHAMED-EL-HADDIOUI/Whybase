@@ -1,4 +1,4 @@
-"""Test suite for the Institutional Knowledge Agent."""
+"""Test suite for Whybase — the institutional knowledge agent."""
 
 import pytest
 import asyncio
@@ -136,6 +136,48 @@ class TestConfig:
         # These should not raise errors even if tokens are not set
         _ = config.is_slack_enabled
         _ = config.is_google_docs_enabled
+
+    def test_placeholder_key_means_llm_unavailable(self):
+        """The .env.example placeholder must behave exactly like no key."""
+        from config import Config
+
+        c = Config(openai_api_key="your_openai_api_key_here")
+        assert c.llm_available is False
+        assert "api_key" not in c.llm_client_config
+
+    def test_missing_key_means_llm_unavailable(self):
+        from config import Config
+
+        c = Config(openai_api_key="")
+        assert c.llm_available is False
+        assert "api_key" not in c.llm_client_config
+
+    def test_real_key_is_passed_through(self):
+        from config import Config
+
+        c = Config(openai_api_key="sk-test-key")
+        assert c.llm_available is True
+        assert c.llm_client_config["api_key"] == "sk-test-key"
+
+    def test_llm_components_construct_without_key(self):
+        """No-key degradation: the LLM singletons must not crash at
+        construction when only a placeholder key is configured (they
+        leave the chain unset and fail at call time instead)."""
+        from detector.contradiction_detector import ContradictionDetector
+        from processors.decision_extractor import DecisionExtractor
+
+        # conftest scrubs OPENAI_API_KEY to the placeholder, so these
+        # constructors run in degraded mode under the test suite.
+        assert config.llm_available is False
+
+        extractor = DecisionExtractor()
+        assert extractor.llm_available is False
+        assert extractor.chain is None
+        assert extractor.repair_chain is None
+
+        detector = ContradictionDetector()
+        assert detector.llm_available is False
+        assert detector.chain is None
 
 
 @pytest.mark.asyncio

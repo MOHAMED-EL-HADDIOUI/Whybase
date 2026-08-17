@@ -1,90 +1,118 @@
-import { useState, useEffect } from 'react';
+// Data-fetching hooks for the Whybase API.
+// Every hook is fully typed, aborts on unmount (UX-10), and exposes a
+// refetch() for re-syncing after mutations (UX-08).
+
+import { useCallback, useEffect, useState } from 'react';
 import * as api from '../api/client';
+import type {
+  ContradictionListResponse,
+  Decision,
+  DecisionListResponse,
+  IngestionStatus,
+  KnowledgeStats,
+  QueryResult,
+  SourceStatus,
+  SystemStatus,
+} from '../types';
 
-export function useStatistics() {
-  const [data, setData] = useState<{ total_decisions: number; by_type: Record<string, number>; by_status: Record<string, number>; by_source: Record<string, number> } | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    api.getStatistics()
-      .then(setData)
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, []);
-
-  return { data, loading, error };
+interface ApiState<T> {
+  data: T | null;
+  loading: boolean;
+  error: string | null;
 }
 
-export function useDecisions(limit = 50, decisionType?: string, status?: string) {
-  const [data, setData] = useState<{ decisions: any[]; total: number } | null>(null);
+/** Generic fetch hook: cancels on unmount (UX-10), exposes refetch (UX-08).
+ *  The controller acts as a guard — no state is set after the effect tears
+ *  down, even if a slow response arrives late. */
+function useFetch<T>(
+  fetcher: () => Promise<T>,
+  deps: unknown[]
+): ApiState<T> & { refetch: () => void } {
+  const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
+    const controller = new AbortController();
     setLoading(true);
-    api.getDecisions(limit, decisionType, status)
-      .then(setData)
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, [limit, decisionType, status]);
+    setError(null);
 
-  return { data, loading, error };
+    fetcher()
+      .then((result) => {
+        if (!controller.signal.aborted) setData(result);
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        setError(err instanceof Error ? err.message : 'Request failed');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [...deps, tick]);
+
+  const refetch = useCallback(() => setTick((t) => t + 1), []);
+
+  return { data, loading, error, refetch };
+}
+
+// ----------------------------------------------------------- Statistics --
+
+export function useStatistics() {
+  return useFetch<KnowledgeStats>(() => api.getStatistics(), []);
+}
+
+// ------------------------------------------------------------- Decisions --
+
+export function useDecisions(
+  limit = 50,
+  decisionType?: string,
+  status?: string,
+  extra?: { search?: string; offset?: number; sourceType?: string }
+) {
+  return useFetch<DecisionListResponse>(
+    () =>
+      api.getDecisions({
+        limit,
+        decisionType: decisionType || undefined,
+        status: status || undefined,
+        search: extra?.search || undefined,
+        offset: extra?.offset,
+        sourceType: extra?.sourceType,
+      }),
+    [limit, decisionType, status, extra?.search, extra?.offset, extra?.sourceType]
+  );
 }
 
 export function useDecision(id: string) {
-  const [data, setData] = useState<any | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    api.getDecision(id)
-      .then(setData)
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, [id]);
-
-  return { data, loading, error };
+  return useFetch<Decision>(() => api.getDecision(id), [id]);
 }
 
 export function useRelatedDecisions(id: string, limit = 5) {
-  const [data, setData] = useState<{ related: any[]; total: number } | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    api.getRelatedDecisions(id, limit)
-      .then(setData)
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, [id, limit]);
-
-  return { data, loading, error };
+  return useFetch<{ related: Decision[]; total: number }>(
+    () => api.getRelatedDecisions(id, limit),
+    [id, limit]
+  );
 }
 
 export function useDecisionTimeline(id: string) {
-  const [data, setData] = useState<{ timeline: any[]; total: number } | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (id) {
-      api.getDecisionTimeline(id)
-        .then(setData)
-        .catch((err) => setError(err.message))
-        .finally(() => setLoading(false));
-    }
-  }, [id]);
-
-  return { data, loading, error };
+  return useFetch<{ timeline: Array<{ id: string; created_at: string } & Partial<Decision>>; total: number }>(
+    () => api.getDecisionTimeline(id),
+    [id]
+  );
 }
 
+// ---------------------------------------------------------------- Query --
+
 export function useQuery() {
-  const [data, setData] = useState<any | null>(null);
+  const [data, setData] = useState<QueryResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const query = async (question: string, nResults = 10) => {
+  const query = useCallback(async (question: string, nResults = 10) => {
     setLoading(true);
     setError(null);
     try {
@@ -97,75 +125,59 @@ export function useQuery() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   return { data, loading, error, query };
 }
 
-export function useContradictions() {
-  const [data, setData] = useState<{ contradictions: any[]; total: number } | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+// -------------------------------------------------------- Contradictions --
 
-  useEffect(() => {
-    api.getContradictions()
-      .then(setData)
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, []);
+export function useContradictions(resolved = false) {
+  const state = useFetch<ContradictionListResponse>(
+    () => api.getContradictions(resolved),
+    [resolved]
+  );
 
-  const check = async () => {
-    return api.checkContradictions();
-  };
+  const check = useCallback(() => api.checkContradictions(), []);
 
-  return { data, loading, error, check };
+  return { ...state, check };
 }
+
+// -------------------------------------------------------------- Sources --
 
 export function useSources() {
-  const [data, setData] = useState<{ sources: any[] } | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const state = useFetch<{ sources: SourceStatus[] }>(
+    () => api.getSources(),
+    []
+  );
 
-  useEffect(() => {
-    api.getSources()
-      .then(setData)
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, []);
+  const sync = useCallback(
+    (sourceName: string, fullReindex = false) =>
+      api.syncSource(sourceName, fullReindex),
+    []
+  );
 
-  const sync = async (sourceName: string) => {
-    return api.syncSource(sourceName);
-  };
-
-  return { data, loading, error, sync };
+  return { ...state, sync };
 }
+
+// ------------------------------------------------------------- Ingestion --
 
 export function useIngestionStatus() {
-  const [data, setData] = useState<{ running: boolean; last_run: number | null; last_success: number | null; items_processed: number; errors: string[] } | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    api.getIngestionStatus()
-      .then(setData)
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, []);
-
-  return { data, loading, error };
+  return useFetch<IngestionStatus>(() => api.getIngestionStatus(), []);
 }
 
+// --------------------------------------------------------------- System --
+
+export function useSystemStatus() {
+  return useFetch<SystemStatus>(() => api.getSystemStatus(), []);
+}
+
+// --------------------------------------------------------- Knowledge gaps --
+
 export function useKnowledgeGaps() {
-  const [data, setData] = useState<{ gaps: any[]; total: number } | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    api.getKnowledgeGaps()
-      .then(setData)
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, []);
-
-  return { data, loading, error };
+  return useFetch<{
+    gaps: import('../types').KnowledgeGap[];
+    total: number;
+    decisions_scanned: number;
+  }>(() => api.getKnowledgeGaps(), []);
 }

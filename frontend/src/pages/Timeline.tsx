@@ -1,18 +1,32 @@
+// Decision timeline (UX-07: real date sort keys instead of parsing group
+// labels; entries link to the decision detail; UX-14: dark mode).
+
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Calendar, FileText } from 'lucide-react';
 import { useDecisions } from '../hooks/useApi';
+import { StatusBadge, TypeBadge } from '../components/badges';
+import type { Decision } from '../types';
+
+type GroupMode = 'year' | 'quarter' | 'month';
+
+interface TimelineGroup {
+  key: string; // display label, e.g. "2024", "2024 Q1", "January 2024"
+  sortKey: number; // ms epoch, newest/w oldest ordering handled at sort time
+  decisions: Decision[];
+}
 
 export default function Timeline() {
-  const { data, loading, error } = useDecisions(100);
-  const [groupBy, setGroupBy] = useState<'year' | 'quarter' | 'month'>('year');
+  const { data, loading, error } = useDecisions(200);
+  const [groupBy, setGroupBy] = useState<GroupMode>('year');
 
   if (loading) {
     return (
-      <div className="p-8">
+      <div className="p-4 sm:p-8">
         <div className="animate-pulse space-y-4">
-          <div className="h-8 bg-slate-200 rounded w-1/4"></div>
+          <div className="h-8 w-1/4 rounded bg-slate-200 dark:bg-slate-800" />
           {[...Array(5)].map((_, i) => (
-            <div key={i} className="h-32 bg-slate-200 rounded"></div>
+            <div key={i} className="h-32 rounded bg-slate-200 dark:bg-slate-800" />
           ))}
         </div>
       </div>
@@ -21,58 +35,88 @@ export default function Timeline() {
 
   if (error) {
     return (
-      <div className="p-8">
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-          <p className="text-red-800">Error loading timeline: {error}</p>
+      <div className="p-4 sm:p-8">
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4 dark:border-red-800 dark:bg-red-950">
+          <p className="text-red-800 dark:text-red-200">
+            Error loading timeline: {error}
+          </p>
         </div>
       </div>
     );
   }
 
-  const decisions = data?.decisions || [];
+  const decisions: Decision[] = data?.decisions || [];
 
-  // Group decisions by time period
-  const groupedDecisions = decisions.reduce((acc: any, decision: any) => {
+  // Group decisions by time period. Keys are built as {label, sortKey} so we
+  // never have to parse a display string back into a date (UX-07).
+  const groups = new Map<string, TimelineGroup>();
+
+  for (const decision of decisions) {
     const date = new Date(decision.created_at);
+    if (Number.isNaN(date.getTime())) continue;
+
+    const year = date.getFullYear();
     let key: string;
-    
+    let label: string;
+    let sortKey: number;
+
     if (groupBy === 'year') {
-      key = date.getFullYear().toString();
+      key = `${year}`;
+      label = key;
+      sortKey = Date.UTC(year, 0, 1);
     } else if (groupBy === 'quarter') {
       const quarter = Math.floor(date.getMonth() / 3) + 1;
-      key = `${date.getFullYear()} Q${quarter}`;
+      key = `${year}-Q${quarter}`;
+      label = `${year} Q${quarter}`;
+      sortKey = Date.UTC(year, (quarter - 1) * 3, 1);
     } else {
-      key = date.toLocaleDateString('en-US', { year: 'numeric', month: 'long' });
+      const month = date.getMonth();
+      key = `${year}-${String(month + 1).padStart(2, '0')}`;
+      label = date.toLocaleDateString('en-US', { year: 'numeric', month: 'long' });
+      sortKey = Date.UTC(year, month, 1);
     }
-    
-    if (!acc[key]) {
-      acc[key] = [];
-    }
-    acc[key].push(decision);
-    return acc;
-  }, {});
 
-  const sortedKeys = Object.keys(groupedDecisions).sort((a, b) => {
-    const aDate = new Date(a.replace('Q', '-').replace(' ', '-'));
-    const bDate = new Date(b.replace('Q', '-').replace(' ', '-'));
-    return bDate.getTime() - aDate.getTime();
-  });
+    const existing = groups.get(key);
+    if (existing) {
+      existing.decisions.push(decision);
+    } else {
+      groups.set(key, { key: label, sortKey, decisions: [decision] });
+    }
+  }
+
+  // Newest period first; within a period, newest decision first.
+  const sortedGroups = [...groups.values()].sort((a, b) => b.sortKey - a.sortKey);
+  for (const group of sortedGroups) {
+    group.decisions.sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+  }
 
   return (
-    <div className="p-8 max-w-5xl mx-auto">
+    <div className="mx-auto max-w-5xl p-4 sm:p-8">
       <div className="mb-8">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">Decision Timeline</h1>
-            <p className="text-slate-600 mt-1">Historical view of organizational decisions</p>
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+              Decision Timeline
+            </h1>
+            <p className="mt-1 text-slate-600 dark:text-slate-400">
+              Historical view of organizational decisions
+            </p>
           </div>
-          
+
           <div className="flex items-center gap-2">
-            <span className="text-sm text-slate-600">Group by:</span>
+            <label
+              htmlFor="group-by"
+              className="text-sm text-slate-600 dark:text-slate-400"
+            >
+              Group by:
+            </label>
             <select
+              id="group-by"
               value={groupBy}
-              onChange={(e) => setGroupBy(e.target.value as any)}
-              className="px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm"
+              onChange={(e) => setGroupBy(e.target.value as GroupMode)}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             >
               <option value="year">Year</option>
               <option value="quarter">Quarter</option>
@@ -82,56 +126,67 @@ export default function Timeline() {
         </div>
       </div>
 
-      {sortedKeys.length === 0 ? (
-        <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-12 text-center">
-          <Calendar className="w-12 h-12 text-slate-300 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-slate-900 mb-2">No decisions yet</h3>
-          <p className="text-slate-600">Start by syncing your data sources</p>
+      {sortedGroups.length === 0 ? (
+        <div className="rounded-xl border border-slate-200 bg-white p-12 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <Calendar className="mx-auto mb-4 h-12 w-12 text-slate-300 dark:text-slate-600" aria-hidden="true" />
+          <h3 className="mb-2 text-lg font-medium text-slate-900 dark:text-white">
+            No decisions yet
+          </h3>
+          <p className="text-slate-600 dark:text-slate-400">
+            Start by syncing your data sources
+          </p>
         </div>
       ) : (
         <div className="relative">
-          {/* Timeline Line */}
-          <div className="absolute left-8 top-0 bottom-0 w-0.5 bg-slate-200"></div>
+          {/* Timeline line */}
+          <div className="absolute bottom-0 left-2 top-0 w-0.5 bg-slate-200 dark:bg-slate-700" />
 
           <div className="space-y-8">
-            {sortedKeys.map((period) => (
-              <div key={period} className="relative pl-20">
-                {/* Period Header */}
-                <div className="absolute left-0 top-0 w-16 flex items-center">
-                  <div className="w-4 h-4 bg-blue-600 rounded-full border-4 border-white shadow"></div>
+            {sortedGroups.map((group) => (
+              <div key={group.key} className="relative pl-10">
+                {/* Period marker */}
+                <div className="absolute left-0 top-6 flex w-5 items-center justify-center">
+                  <div className="h-4 w-4 rounded-full border-4 border-white bg-blue-600 shadow dark:border-slate-950" />
                 </div>
-                
-                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-                  <div className="flex items-center gap-2 mb-4">
-                    <Calendar className="w-5 h-5 text-blue-600" />
-                    <h2 className="text-lg font-bold text-slate-900">{period}</h2>
-                    <span className="px-2 py-0.5 bg-slate-100 text-slate-600 text-xs rounded-full">
-                      {groupedDecisions[period].length} decisions
+
+                <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                  <div className="mb-4 flex flex-wrap items-center gap-2">
+                    <Calendar className="h-5 w-5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+                    <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                      {group.key}
+                    </h2>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                      {group.decisions.length} decisions
                     </span>
                   </div>
 
                   <div className="space-y-3">
-                    {groupedDecisions[period].map((decision: any) => (
-                      <div
+                    {group.decisions.map((decision) => (
+                      <Link
                         key={decision.id}
-                        className="flex items-start gap-3 p-3 bg-slate-50 rounded-lg hover:bg-slate-100 transition-colors"
+                        to={`/decisions/${decision.id}`}
+                        className="flex items-start gap-3 rounded-lg bg-slate-50 p-3 transition-colors hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800"
                       >
-                        <FileText className="w-5 h-5 text-slate-400 flex-shrink-0 mt-0.5" />
-                        <div className="flex-1 min-w-0">
-                          <h3 className="font-medium text-slate-900 truncate">{decision.title}</h3>
-                          <p className="text-sm text-slate-600 truncate">{decision.description}</p>
-                          <div className="flex items-center gap-2 mt-1">
-                            <span className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${
-                              decision.status === 'active' 
-                                ? 'bg-green-100 text-green-700' 
-                                : 'bg-slate-100 text-slate-600'
-                            }`}>
-                              {decision.status}
+                        <FileText
+                          className="mt-0.5 h-5 w-5 shrink-0 text-slate-400"
+                          aria-hidden="true"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <h3 className="truncate font-medium text-slate-900 dark:text-white">
+                            {decision.title}
+                          </h3>
+                          <p className="truncate text-sm text-slate-600 dark:text-slate-400">
+                            {decision.description}
+                          </p>
+                          <div className="mt-1 flex flex-wrap items-center gap-2">
+                            <StatusBadge status={decision.status} />
+                            <TypeBadge type={decision.decision_type} />
+                            <span className="text-xs text-slate-500 dark:text-slate-400">
+                              {new Date(decision.created_at).toLocaleDateString()}
                             </span>
-                            <span className="text-xs text-slate-500">{decision.decision_type}</span>
                           </div>
                         </div>
-                      </div>
+                      </Link>
                     ))}
                   </div>
                 </div>
