@@ -58,4 +58,11 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
     CMD curl -fsS http://localhost:8000/health || exit 1
 
+# Run as a non-root user; /app/data is mounted as a volume and must stay
+# writable by this user (e.g. chown it to uid 1000 on the host if needed).
+RUN useradd --create-home --uid 1000 whybase \
+    && mkdir -p /app/data \
+    && chown -R whybase:whybase /app
+USER whybase
+
 CMD ["uvicorn", "api_server:app", "--host", "0.0.0.0", "--port", "8000"]
