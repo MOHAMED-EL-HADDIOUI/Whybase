@@ -14,7 +14,6 @@
   <circle cx="80" cy="114" r="9" fill="#ffffff"/>
   <!-- Wordmark + tagline (light theme) -->
   <text x="172" y="88" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="58" font-weight="700" letter-spacing="-1" fill="#0F172A">Whybase</text>
-  <text x="175" y="125" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="21" fill="#64748B">Why your decisions were made</text>
 </svg>
 
 <img width="300" height="96" alt="logo" src="https://github.com/user-attachments/assets/6d532896-e5da-4e76-b338-03974cbd70e0" />
