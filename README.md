@@ -1,8 +1,24 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
-    <img src="assets/logo.svg" alt="Whybase — why your decisions were made" width="420">
-  </picture>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 160" role="img" aria-label="Whybase — why your decisions were made">
+  <defs>
+    <linearGradient id="wb-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4F46E5"/>
+      <stop offset="1" stop-color="#9333EA"/>
+    </linearGradient>
+  </defs>
+  <!-- Icon: a question mark drawn as a connected decision graph -->
+  <rect x="16" y="16" width="128" height="128" rx="30" fill="url(#wb-bg)"/>
+  <path d="M 60 64 C 60 38 100 38 100 64 C 100 77 81 76 80 90" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="60" cy="64" r="8" fill="#ffffff"/>
+  <circle cx="80" cy="90" r="8" fill="#ffffff"/>
+  <circle cx="80" cy="114" r="9" fill="#ffffff"/>
+  <!-- Wordmark + tagline (light theme) -->
+  <text x="172" y="88" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="58" font-weight="700" letter-spacing="-1" fill="#0F172A">Whybase</text>
+  <text x="175" y="125" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="21" fill="#64748B">Why your decisions were made</text>
+</svg>
+
+<img width="300" height="96" alt="logo" src="https://github.com/user-attachments/assets/6d532896-e5da-4e76-b338-03974cbd70e0" />
+
 </p>
 
 # Whybase
