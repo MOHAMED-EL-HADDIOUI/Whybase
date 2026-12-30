@@ -241,3 +241,8 @@ The system works without an OpenAI API key:
 ## License
 
 MIT
+
+
+## Local vector data and privacy
+
+The Chroma database under `chroma_db/` is generated locally and is intentionally not committed. It can contain indexed decisions, transcripts, Slack messages, and source metadata. Rebuild it by running the ingestion workflow with your own authorized sources. Never commit a populated Chroma store or real credentials.
