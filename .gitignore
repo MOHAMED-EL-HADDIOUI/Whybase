@@ -11,11 +11,11 @@ __pycache__/
 # Logs
 *.log
 
-# Environment files
+# Environment files — ignore local variants, retain safe templates.
 .env
-.env.local
-*.env.*
+.env.*
 !.env.example
+!.env.*.example
 
 # Built dashboard served by the API server (Docker image builds its own)
 static/
